@@ -50,6 +50,13 @@ export function validateLevel(raw: unknown, source = '<level>'): ValidationResul
     fail('`tileSize` must be a positive number when provided');
   }
 
+  if (level.meta !== undefined) {
+    const par = isRecord(level.meta) ? level.meta.parTimeMs : undefined;
+    if (!isRecord(level.meta) || (par !== undefined && (!isFiniteNumber(par) || par <= 0))) {
+      fail('`meta.parTimeMs` must be a positive number when provided');
+    }
+  }
+
   // ---- map -------------------------------------------------------------
   if (!Array.isArray(level.map) || level.map.length === 0) {
     fail('`map` must be a non-empty array of strings');

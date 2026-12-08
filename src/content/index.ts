@@ -1,8 +1,13 @@
 import { registerEntity } from '@/core/Registry';
+import { BombPickup } from '@/entities/BombPickup';
 import { Coin } from '@/entities/Coin';
+import { CrackedWall } from '@/entities/CrackedWall';
+import { Gate } from '@/entities/Gate';
 import { Goal } from '@/entities/Goal';
+import { Key } from '@/entities/Key';
 import { MovingPlatform } from '@/entities/MovingPlatform';
 import { Npc } from '@/entities/Npc';
+import { arenaBounds, Boss } from '@/entities/enemies/Boss';
 import { Walker } from '@/entities/enemies/Walker';
 
 /**
@@ -24,6 +29,7 @@ import { Walker } from '@/entities/enemies/Walker';
 registerEntity('coin', (scene, spec) => new Coin(scene, spec.x, spec.y));
 
 registerEntity('enemy.walker', (scene, spec) => new Walker(scene, spec.x, spec.y));
+registerEntity('enemy.skeleton', (scene, spec) => new Walker(scene, spec.x, spec.y, 'skeleton'));
 
 registerEntity('goal', (scene, spec) => new Goal(scene, spec.x, spec.y));
 
@@ -46,6 +52,22 @@ registerEntity('npc.keeper', (scene, spec) => {
 });
 
 /* ------------------------------------------------- PARTICIPANT ZONE ___ */
+
+// Lost Jungle mechanics. See docs/PLAN.md.
+registerEntity('key', (scene, spec) => new Key(scene, spec.x, spec.y));
+// `y` is the gate's BOTTOM tile; it is 3 tiles tall.
+registerEntity('gate', (scene, spec) => new Gate(scene, spec.x, spec.y));
+// `minX` / `maxX` are the arena's tile columns. Only bomb blasts hurt it.
+registerEntity('enemy.boss', (scene, spec) => {
+  return new Boss(
+    scene,
+    spec.x,
+    spec.y,
+    arenaBounds(Number(spec.minX ?? 0), Number(spec.maxX ?? 9999)),
+  );
+});
+registerEntity('bomb.pickup', (scene, spec) => new BombPickup(scene, spec.x, spec.y));
+registerEntity('wall.cracked', (scene, spec) => new CrackedWall(scene, spec.x, spec.y));
 
 // TODO(workshop): register your NPC here (challenge 1).
 // TODO(workshop): register your enemy here (challenge 2).

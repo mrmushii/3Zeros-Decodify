@@ -20,10 +20,14 @@ export default defineConfig(({ mode }) => {
         // Optional AI track: lets the browser reach a local OpenAI-compatible
         // gateway (FreeLLMAPI) without CORS. The base game never calls it.
         // Set FREELLMAPI_URL in `.env.local` to point at your gateway.
+        // The target is the gateway root WITHOUT `/v1` (the browser calls
+        // `/llm/v1/...`). The provider key is added here, on the server side,
+        // so it never ends up in the browser bundle. Never use a VITE_ variable.
         '/llm': {
-          target: env.FREELLMAPI_URL || 'http://localhost:3001',
+          target: env.AI_PROVIDER_URL || env.FREELLMAPI_URL || 'http://localhost:3001',
           changeOrigin: true,
           rewrite: (path) => path.replace(/^\/llm/, ''),
+          ...(env.AI_API_KEY ? { headers: { Authorization: `Bearer ${env.AI_API_KEY}` } } : {}),
         },
       },
     },

@@ -1,8 +1,52 @@
 # Decodify: Decode December Online Preliminary Starter
 
-Decodify is a 2D Phaser 3 + TypeScript platformer starter kit for the **Decode December: Online Preliminary Hackathon** (5 hours, top 50 teams qualify for the Onsite Final).
+Decodify is a 2D Phaser 3 + TypeScript platformer for the **Decode December: Online Preliminary Hackathon**. You climb out of the Meadow World through five levels, using a key, bombs and a boss fight, while **Mossy**, an AI sidekick, watches your run and roasts you for it.
 
-Two levels, three lives, coins, stompable enemies, springs, moving platforms, NPCs with dialogue, a level validator, and a live physics tuning panel already work out of the box. Every feature is either JSON data or a small module you can extend.
+## What we built (change summary)
+
+| Area | What was added |
+| :--- | :--- |
+| Levels | 1-1 First Steps, 1-2 The Toolkit (key and gate), 1-3 Cave of Bones (bombs and cracked walls), 1-4 Cliff Climb (springs, lift, spikes), 1-5 Swamp Showdown (boss) |
+| Key and gate | Pick up the key, walk into the gate to open it. Touching the gate without a key nags you |
+| Bombs | `X` drops a bomb at your feet, or tosses it if you are moving. Blasts break cracked walls, hurt the boss, and launch you (bomb-jump) to reach high ledges |
+| Boss | The Swamp Behemoth sleeps, patrols, winds up with a visible tell, then charges. Stomps do nothing. Three bomb hits kill it and it drops the key to the exit |
+| Mossy (AI NPC) | Tracks your progress and talks: see below |
+| Voice | Optional Vapi voice for Mossy, switched on with `V` |
+| Audio | Music per scene, death, explosion and clear sounds, `M` to mute |
+| Lives | 3 lives per level. Mossy grants a pity heart on your second death in a level |
+
+## Mossy, the AI NPC
+
+Mossy reacts to what you actually do. The game decides **when** Mossy speaks and what happens; the AI only writes the words.
+
+- **Repeated deaths:** from the second death, Mossy roasts you. The roast gets harder the more you die to the same cause (heat 1 to 3).
+- **Collecting every crystal:** congratulations, with banter.
+- **Fast clear:** reacts if you beat the level's par time.
+- **Entering a level:** a short greeting.
+
+### Offline fallback (AI is never required)
+
+- Every trigger has hand-written lines in `src/content/mossyLines.ts`, filled with your real numbers (deaths, crystals, time).
+- AI lines are fetched in the background and cached in `localStorage`. Gameplay never waits on a network call. If a cached AI line exists it is shown, otherwise the authored line is.
+- Every AI line passes a filter (`src/ai/lineFilter.ts`): length limits, no links or markdown, no digits, no blocked words. A rejected line is dropped.
+- The HUD badge shows **Mossy: AI**, **Mossy: offline** or **checking**. After two failed replies it switches to offline.
+- With no `.env.local` at all, the game boots and finishes with the authored lines.
+
+### Turning the AI on (optional)
+
+Copy `.env.example` to `.env.local` and fill in:
+
+```text
+AI_PROVIDER_URL=https://api.groq.com/openai    # any OpenAI-compatible root, without /v1
+AI_API_KEY=your-key
+VITE_AI_MODEL=your-model-name
+```
+
+The key is added by the Vite dev proxy (`vite.config.ts`) on the server side, so it never reaches the browser or `src/`. `npm run check` fails if a key ends up in `src/`, in a `VITE_` variable or in `dist/`. Run with `npm run dev`; the AI route needs the dev proxy.
+
+### Voice (optional)
+
+Set `VITE_VAPI_PUBLIC_KEY` and `VITE_VAPI_ASSISTANT_ID` in `.env.local`, then press `V` in game. Voice is off by default so no microphone prompt appears; the mic is muted as soon as the call connects. If Vapi fails, the browser's built-in speech is used, then nothing. The text always stays on screen.
 
 ## Prerequisites and quickstart
 
@@ -13,7 +57,7 @@ npm install
 npm run dev
 ```
 
-On Windows PowerShell, if `npm` fails with a script execution policy error, run `npm.cmd` (or use Command Prompt or Git Bash). Open the printed URL, press Enter twice, and play.
+On Windows PowerShell, if `npm` fails with a script execution policy error, run `npm.cmd` (or use Command Prompt or Git Bash). Open the printed URL, press Enter twice, and play. `npm run check` must pass before you submit.
 
 ## Keep the name
 
@@ -28,10 +72,30 @@ The game must remain named **Decodify** across the title screen, browser tab (`i
 | Pause | `Esc` or `P` |
 | Restart level | `R` |
 | Unlock all levels (Level Select) | `U` |
+| Move between level cards | Left / Right, `Enter` to start |
 | Tuning panel | `~` (backtick) |
 | Erase saved progress | `R` twice on the title screen |
+| Drop or toss a bomb | `X` |
+| Mute / unmute sound (remembered) | `M` |
+| Mossy voice on / off | `V` |
 
-Touch devices get on-screen controls automatically. The base game ships silent on purpose; adding sound and music is [Challenge 11](docs/CHALLENGES.md#challenge-11--give-it-a-voice).
+Touch devices get the base on-screen controls; the bomb button is keyboard only (`X`).
+
+## Asset credits
+
+**Art:** the dinosaur (walkers and the red boss) and the skeleton (level 1-3) come from the team's licensed, free-for-commercial-use asset packs `cartoon-dinosaur` (sheet 335) and `animation-skeleton` (sheet 458). `tools/cut_sprites.py` cuts the sheets into the transparent strips in `public/assets/` (`dino-green.png`, `dino-red.png`, `skeleton.png`). Pack author and licence: **add the pack's author and licence link here before submitting.** All other art is generated in code (`src/core/textures.ts`).
+
+Sound files live in `public/audio/` and are listed in `src/audio/manifest.ts`. The game runs silent if any are missing.
+
+| File | Used for | Source | License |
+| :--- | :--- | :--- | :--- |
+| `music/boss.mp3` | Boss level 1-5 | "Enemy Detected" by freesound_community (Pixabay, id 103347) | Pixabay Content License |
+| `music/title.mp3` | Title, Level Select, Result | myinstants.com "1 entire hook bg sound" | Source unverified (user upload) |
+| `music/level.mp3` | Levels 1-1 to 1-4 | myinstants.com "background song vibes" | Source unverified (user upload) |
+| `sfx/hurt.mp3` | Player death | myinstants.com "faaah" | Source unverified (user upload) |
+| `sfx/explosion.mp3` | Bomb blast | myinstants.com "capcut explosion sound" | Source unverified (user upload) |
+| `sfx/jingle-clear.mp3` | Level complete | myinstants.com "tadaaa" | Source unverified (user upload) |
+| `sfx/ui-click.wav`, `sfx/mossy-chirp.wav` | Menu clicks, Mossy blip | Generated by the team (Python synth) | Own work |
 
 ## Hackathon rules and judging
 
@@ -54,7 +118,7 @@ A strong non-AI game competes at full 100% weight. If you add AI, the game must 
 
 ## What is in the box
 
-- **1-1 "First Steps"** and **1-2 "The Toolkit"**, plus `_template.json` for new levels.
+- Five levels in `src/levels/world1/` (all in `WORLDS`, so `U` unlocks them), plus `_template.json` for new levels.
 - **Procedural canvas art** in `src/core/textures.ts`, plus ready-to-load PNG examples in `public/assets/`.
 - **Live tuning panel** (`~`) to adjust gravity, jump height, and acceleration during play.
 - **Level validator** (`npm run validate`) checking ragged maps, unknown legend characters, spawns inside walls, and missing goals.
@@ -67,12 +131,13 @@ A strong non-AI game competes at full 100% weight. If you add AI, the game must 
 src/
   main.ts                 Phaser config + scene list
   types.ts                shared, Phaser-free data types
-  ai/client.ts            optional OpenAI-compatible client (unused by default)
+  ai/                     Mossy: progress tracker, director, prompt, line filter, voice, client
+  audio/                  manifest (all file names) and AudioManager
   config/                 game size, depth, physics tuning, themes
   core/                   event bus, entity registry, procedural art, animations
   content/                hero spec + custom entity registrations
   data/legend.ts          map character -> tile kind rules
-  entities/               Player, Enemy, Walker, Coin, Npc, Goal, MovingPlatform
+  entities/               Player, Enemy, Walker, Coin, Npc, Goal, MovingPlatform, Key, Gate, Bomb, CrackedWall, Boss
   levels/                 worlds.ts + world1/*.json
   scenes/                 Boot, Title, LevelSelect, Game, HUD, Pause, Result
   systems/                input, save, run state, level builder
@@ -80,7 +145,7 @@ src/
   utils/                  math, level validation
 public/
   assets/                 custom character PNGs
-  audio/                  optional sound files (Challenge 11)
+  audio/                  music and sound effects (credited above)
 scripts/
   validate-levels.ts      level JSON validator
   verify-submission.ts    one-command pre-submission check (npm run check)
@@ -98,7 +163,7 @@ docs/                     CHALLENGES.md, CHARACTERS.md, AI.md, EXTENDING.md, LEV
 | Add an enemy | Copy `Walker`, change `tick()`, register in `src/content/index.ts` |
 | Add a level | Copy `_template.json`, import and add it in `src/levels/worlds.ts` |
 | Change physics feel | Press `~` and tune live, then copy values into `src/config/physics.ts` |
-| Add sound | Follow [CHALLENGES.md](docs/CHALLENGES.md#challenge-11--give-it-a-voice) |
+| Add sound | Add the file and one line to `src/audio/manifest.ts`, then `bus.emit('sfx', { key })` where it happens |
 | Add runtime AI (Bonus) | Follow [docs/AI.md](docs/AI.md) |
 
 ## Scripts and submission check

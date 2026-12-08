@@ -42,15 +42,24 @@ function checkIdentity(): string[] {
   return errors;
 }
 
+const KEY_PATTERN = /\b(?:sk-[A-Za-z0-9_-]{16,}|gsk_[A-Za-z0-9_-]{16,}|AIza[0-9A-Za-z_-]{20,})\b/;
+
+/** `VITE_*` variables are copied into the browser bundle, so none may hold a key. */
+function viteKeyVars(): string[] {
+  return Object.keys(process.env).filter(
+    (name) => /^VITE_.*(KEY|SECRET|TOKEN)/i.test(name) && process.env[name],
+  );
+}
+
 function scanForSecrets(dir: string): string[] {
   const hits: string[] = [];
-  const keyPattern = /\b(?:sk-[A-Za-z0-9_-]{16,}|gsk_[A-Za-z0-9_-]{16,}|AIza[0-9A-Za-z_-]{20,})\b/;
+  const keyPattern = KEY_PATTERN;
 
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
       hits.push(...scanForSecrets(full));
-    } else if (/\.(ts|tsx|js|json)$/i.test(entry.name)) {
+    } else if (/\.(ts|tsx|js|json|html|map)$/i.test(entry.name)) {
       const text = fs.readFileSync(full, 'utf8');
       if (keyPattern.test(text)) {
         hits.push(path.relative(ROOT, full));
@@ -97,8 +106,23 @@ if (secretHits.length > 0) {
 }
 console.log('[PASS] No hardcoded API keys detected in src/.');
 
+const leakingVars = viteKeyVars();
+if (leakingVars.length > 0) {
+  console.error(
+    `[FAIL] These VITE_ variables would be baked into the bundle: ${leakingVars.join(', ')}`,
+  );
+  process.exit(1);
+}
+
 for (const script of ['validate', 'typecheck', 'test', 'build']) {
   runNpmScript(script);
 }
+
+const distHits = scanForSecrets(path.join(ROOT, 'dist'));
+if (distHits.length > 0) {
+  console.error(`[FAIL] Possible API key inside the built bundle: ${distHits.join(', ')}`);
+  process.exit(1);
+}
+console.log('[PASS] No API keys inside dist/.');
 
 console.log('\n[PASS] All submission checks passed.');

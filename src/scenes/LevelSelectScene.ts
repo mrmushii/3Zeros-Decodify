@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { GAME, SCENES } from '@/config/game';
 import { resolveTheme } from '@/config/theme';
 import { createBackground } from '@/core/background';
+import { bus } from '@/core/EventBus';
 import { WORLDS, type World } from '@/levels/worlds';
 import { save } from '@/systems/SaveManager';
 import { gameState } from '@/systems/GameState';
@@ -74,6 +75,19 @@ export class LevelSelectScene extends Phaser.Scene {
       )
       .setOrigin(0.5);
 
+    this.add
+      .text(
+        GAME.WIDTH / 2,
+        GAME.HEIGHT - 62,
+        'In a level:  A D move  ·  Space jump  ·  X bomb  ·  R restart  ·  Esc pause  ·  M sound',
+        {
+          fontFamily: GAME.MONO,
+          fontSize: '13px',
+          color: '#ffe9a8',
+        },
+      )
+      .setOrigin(0.5);
+
     this.select(0);
 
     this.input.keyboard?.on('keydown-LEFT', () => this.move(-1));
@@ -98,9 +112,13 @@ export class LevelSelectScene extends Phaser.Scene {
 
   private createCard(world: World, level: LevelDef, localIndex: number, y: number): void {
     const unlocked = save.isUnlocked(level.id);
-    const width = 230;
+    // Shrink the cards so any number of levels fits the screen width.
+    const gap = world.levels.length > 3 ? 14 : 34;
+    const fit = Math.floor(
+      (GAME.WIDTH - 60 - gap * (world.levels.length - 1)) / world.levels.length,
+    );
+    const width = Math.min(230, fit);
     const height = 168;
-    const gap = 34;
     const total = world.levels.length * width + (world.levels.length - 1) * gap;
     const x = GAME.WIDTH / 2 - total / 2 + width / 2 + localIndex * (width + gap);
 
@@ -127,7 +145,7 @@ export class LevelSelectScene extends Phaser.Scene {
 
     const best = save.bestFor(level.id);
     const stats = this.add
-      .text(0, 34, best ? `best  ${best.coins} coins  ·  ${best.score} pts` : 'not played yet', {
+      .text(0, 34, best ? `best ${best.coins} · ${best.score} pts` : 'not played yet', {
         fontFamily: GAME.MONO,
         fontSize: '12px',
         color: '#b9c9dd',
@@ -169,12 +187,14 @@ export class LevelSelectScene extends Phaser.Scene {
   }
 
   private move(delta: number): void {
+    bus.emit('sfx', { key: 'ui-click' });
     this.select(this.selected + delta);
   }
 
   private startSelected(): void {
     const card = this.cards[this.selected];
     if (!card) return;
+    bus.emit('sfx', { key: 'ui-click' });
 
     if (card.locked) {
       this.cameras.main.shake(120, 0.004);

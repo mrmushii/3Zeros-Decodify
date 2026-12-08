@@ -1,4 +1,4 @@
-import { TEX } from '@/core/textures';
+import { fitBody, resolveSkin, type SkinKey } from '@/content/enemyArt';
 import { Enemy } from '@/entities/Enemy';
 import type { GameScene } from '@/scenes/GameScene';
 
@@ -11,13 +11,14 @@ import type { GameScene } from '@/scenes/GameScene';
 export class Walker extends Enemy {
   private dir = -1;
 
-  constructor(scene: GameScene, x: number, y: number) {
-    super(scene, x, y, TEX.walker, 0);
-    this.body.setSize(24, 26);
-    this.body.setOffset(4, 6);
-    this.speed = 62;
-    this.play('walker-walk');
+  constructor(scene: GameScene, x: number, y: number, skinKey: SkinKey = 'dino-green') {
+    const skin = resolveSkin(scene, skinKey);
+    // Spawn y is a tile centre; taller frames would sink into the floor, so lift them.
+    super(scene, x, y - (skin.frameH - 32) / 2, skin.texture, 0);
     scene.groups.enemies.add(this);
+    fitBody(this, skin);
+    this.speed = 62;
+    this.play(skin.anim);
   }
 
   protected tick(_time: number, _delta: number): void {
