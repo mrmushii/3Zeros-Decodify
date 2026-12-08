@@ -8,6 +8,7 @@ import { createGameTextures } from '@/core/textures';
 import { PLAYER_SPEC } from '@/content/player';
 import { save } from '@/systems/SaveManager';
 import { preloadAudio } from '@/audio/AudioManager';
+import { preloadEnemyArt, registerEnemyAnims } from '@/content/enemyArt';
 
 /**
  * Boot: build the generated art and restore tuning, then move on.
@@ -41,6 +42,7 @@ export class PreloadScene extends Phaser.Scene {
 
   preload(): void {
     preloadAudio(this);
+    preloadEnemyArt(this);
     // Ready-made examples live in public/assets/demo-*.png. Uncomment to try
     // them before drawing your own (see docs/CHARACTERS.md).
     // this.load.spritesheet('demo-hero', 'assets/demo-hero.png', {
@@ -70,6 +72,7 @@ export class PreloadScene extends Phaser.Scene {
     // Animations are registered *after* preload, so a custom hero sheet is
     // guaranteed to exist when the animation frames are resolved.
     registerAnimations(this, PLAYER_SPEC);
+    registerEnemyAnims(this);
     this.scene.start(SCENES.TITLE);
   }
 }

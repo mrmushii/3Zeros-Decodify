@@ -29,6 +29,7 @@ import { Walker } from '@/entities/enemies/Walker';
 registerEntity('coin', (scene, spec) => new Coin(scene, spec.x, spec.y));
 
 registerEntity('enemy.walker', (scene, spec) => new Walker(scene, spec.x, spec.y));
+registerEntity('enemy.skeleton', (scene, spec) => new Walker(scene, spec.x, spec.y, 'skeleton'));
 
 registerEntity('goal', (scene, spec) => new Goal(scene, spec.x, spec.y));
 

@@ -1,5 +1,5 @@
 import { GAME } from '@/config/game';
-import { TEX } from '@/core/textures';
+import { fitBody, resolveSkin } from '@/content/enemyArt';
 import { bus } from '@/core/EventBus';
 import { Enemy } from '@/entities/Enemy';
 import { gameState } from '@/systems/GameState';
@@ -16,8 +16,9 @@ type Phase = 'sleep' | 'patrol' | 'windup' | 'charge' | 'stunned' | 'dead';
 const NAME = 'Swamp Behemoth';
 const MAX_HP = 3;
 const WAKE_DISTANCE = 520;
-const SCALE = 3;
-const TINT = 0xff6a55;
+const SCALE = 2.4;
+/** Resting tint: slightly dimmed so the white hit flash still reads. */
+const TINT = 0xffbfb0;
 
 /**
  * The 1-5 boss. Landing on it does nothing; only bomb blasts hurt it.
@@ -38,7 +39,8 @@ export class Boss extends Enemy {
   private readonly maxX: number;
 
   constructor(scene: GameScene, x: number, y: number, options: BossOptions) {
-    super(scene, x, y, TEX.walker, 0);
+    const skin = resolveSkin(scene, 'dino-red');
+    super(scene, x, y, skin.texture, 0);
     this.minX = options.minX;
     this.maxX = options.maxX;
     this.stompable = false;
@@ -49,11 +51,10 @@ export class Boss extends Enemy {
     scene.groups.enemies.add(this);
     this.setScale(SCALE);
     this.setTint(TINT);
-    this.body.setSize(24, 26);
-    this.body.setOffset(4, 6);
-    this.play('walker-walk');
+    fitBody(this, skin);
+    this.play(skin.anim);
     // Sit on the floor: the sprite grew around its centre.
-    this.y -= (SCALE - 1) * 16;
+    this.y -= (SCALE - 1) * (skin.frameH / 2) + (skin.frameH - 32) / 2;
   }
 
   private get chargeSpeed(): number {

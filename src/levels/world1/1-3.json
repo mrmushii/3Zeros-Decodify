@@ -133,17 +133,17 @@
       "y": 14
     },
     {
-      "type": "enemy.walker",
+      "type": "enemy.skeleton",
       "x": 14,
       "y": 14
     },
     {
-      "type": "enemy.walker",
+      "type": "enemy.skeleton",
       "x": 38,
       "y": 14
     },
     {
-      "type": "enemy.walker",
+      "type": "enemy.skeleton",
       "x": 45,
       "y": 14
     },

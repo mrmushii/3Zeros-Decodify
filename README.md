@@ -83,6 +83,8 @@ Touch devices get the base on-screen controls; the bomb button is keyboard only 
 
 ## Asset credits
 
+**Art:** the dinosaur (walkers and the red boss) and the skeleton (level 1-3) come from the team's licensed, free-for-commercial-use asset packs `cartoon-dinosaur` (sheet 335) and `animation-skeleton` (sheet 458). `tools/cut_sprites.py` cuts the sheets into the transparent strips in `public/assets/` (`dino-green.png`, `dino-red.png`, `skeleton.png`). Pack author and licence: **add the pack's author and licence link here before submitting.** All other art is generated in code (`src/core/textures.ts`).
+
 Sound files live in `public/audio/` and are listed in `src/audio/manifest.ts`. The game runs silent if any are missing.
 
 | File | Used for | Source | License |
