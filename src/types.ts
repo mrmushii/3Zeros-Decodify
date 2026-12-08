@@ -47,6 +47,8 @@ export interface LevelDef {
   objects?: SpawnSpec[];
   /** Short line shown when the level starts. */
   hint?: string;
+  /** Optional extras. `parTimeMs` is the "fast clear" target Mossy reacts to. */
+  meta?: { parTimeMs?: number };
 }
 
 export type ThemeName = 'meadow' | 'cave' | 'dusk';
@@ -60,6 +62,9 @@ export interface Theme {
   accent: number;
 }
 
+/** Why the player lost a life. `bomb` and `boss` are reserved for later mechanics. */
+export type DeathCause = 'fall' | 'spike' | 'enemy' | 'bomb' | 'boss';
+
 /** Payloads for the global event bus. Add your own events here. */
 export interface GameEvents {
   'coins:changed': { coins: number };
@@ -72,7 +77,14 @@ export interface GameEvents {
     lives: number;
     coins: number;
     score: number;
+    /** Number of crystals (coin objects) in the level. */
+    crystalsTotal: number;
   };
+  'run:started': { levelId: string };
+  'player:died': { levelId: string; cause: DeathCause; x: number; y: number };
+  'crystal:collected': { collected: number; total: number };
+  'mossy:line': { text: string; source: 'ai' | 'offline' };
+  'mossy:status': { online: boolean };
   'level:complete': { levelId: string; coins: number; score: number; lives: number };
   'game:over': { levelId: string; coins: number; score: number };
   toast: { text: string };

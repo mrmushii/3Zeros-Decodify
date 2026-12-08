@@ -189,25 +189,50 @@ function drawPlatform(ctx: Ctx): void {
 
 /* ------------------------------------------------------------------- items */
 
+/** Collectible "crystal" (the entity type stays `coin`, only the art changed). */
 function drawCoin(ctx: Ctx): void {
   ctx.clearRect(0, 0, 24, 24);
-  circle(ctx, 12, 12, 10);
-  ctx.fillStyle = '#c98a12';
-  ctx.fill();
-  circle(ctx, 12, 12, 8);
-  ctx.fillStyle = '#ffd166';
-  ctx.fill();
-  circle(ctx, 12, 12, 5);
-  ctx.fillStyle = '#f2b632';
-  ctx.fill();
-  ctx.fillStyle = '#fff3c4';
-  ctx.beginPath();
-  ctx.arc(9, 8, 3, Math.PI * 0.9, Math.PI * 1.7);
-  ctx.strokeStyle = '#fff3c4';
-  ctx.lineWidth = 2;
-  ctx.stroke();
-  ctx.fillStyle = '#b8790a';
-  ctx.fillRect(11, 7, 2, 10);
+  const gem = (points: Array<[number, number]>, color: string): void => {
+    ctx.beginPath();
+    points.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+  };
+  gem(
+    [
+      [12, 1],
+      [21, 9],
+      [12, 23],
+      [3, 9],
+    ],
+    '#1f8f87',
+  );
+  gem(
+    [
+      [12, 3],
+      [19, 9],
+      [12, 20],
+      [5, 9],
+    ],
+    '#4fd6c4',
+  );
+  gem(
+    [
+      [12, 3],
+      [12, 20],
+      [5, 9],
+    ],
+    '#7ef2d0',
+  );
+  gem(
+    [
+      [8, 8],
+      [11, 5],
+      [11, 9],
+    ],
+    '#e8fff8',
+  );
 }
 
 function drawGoal(ctx: Ctx): void {

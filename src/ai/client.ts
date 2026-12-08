@@ -18,11 +18,12 @@ const REQUEST_TIMEOUT_MS = 25_000;
 
 export interface AiConfig {
   baseUrl: string;
-  apiKey: string;
   model: string;
 }
 
 export interface AskOptions {
+  /** Abort after this many ms. Defaults to the 25 s ceiling. */
+  timeoutMs?: number;
   /** Extra system instructions prepended to the prompt. */
   system?: string;
   temperature?: number;
@@ -45,7 +46,6 @@ function env(key: string): string | undefined {
 export function aiConfig(): AiConfig {
   return {
     baseUrl: env('VITE_AI_BASE_URL') ?? DEFAULT_BASE_URL,
-    apiKey: env('VITE_AI_API_KEY') ?? '',
     model: env('VITE_AI_MODEL') ?? DEFAULT_MODEL,
   };
 }
@@ -55,9 +55,12 @@ export function aiConfig(): AiConfig {
  * CORS, timeout, bad status, empty reply) so callers can fall back silently.
  */
 export async function ask(prompt: string, options: AskOptions = {}): Promise<string | null> {
-  const { baseUrl, apiKey, model } = aiConfig();
+  const { baseUrl, model } = aiConfig();
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const timeout = setTimeout(
+    () => controller.abort(),
+    Math.min(options.timeoutMs ?? REQUEST_TIMEOUT_MS, REQUEST_TIMEOUT_MS),
+  );
 
   const messages: ChatMessage[] = [];
   if (options.system) messages.push({ role: 'system', content: options.system });
@@ -66,10 +69,9 @@ export async function ask(prompt: string, options: AskOptions = {}): Promise<str
   try {
     const response = await fetch(`${baseUrl.replace(/\/+$/, '')}/chat/completions`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
-      },
+      // No Authorization header on purpose: the key never reaches the browser.
+      // The dev proxy (vite.config.ts) adds it server-side.
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         model,
         messages,
@@ -130,4 +132,25 @@ export async function askLines(prompt: string, options: AskOptions = {}): Promis
     .filter(Boolean);
 
   return lines.length > 0 ? lines : null;
+}
+
+/**
+ * Quick reachability check (`GET <base>/models`) used for the "Mossy: AI /
+ * offline" badge. A static host answers with HTML, which counts as offline.
+ */
+export async function probeAi(timeoutMs = 2000): Promise<boolean> {
+  const { baseUrl } = aiConfig();
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(`${baseUrl.replace(/\/+$/, '')}/models`, {
+      signal: controller.signal,
+    });
+    const type = response.headers.get('content-type') ?? '';
+    return response.ok && type.includes('json');
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timeout);
+  }
 }

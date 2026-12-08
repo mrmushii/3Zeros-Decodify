@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
+import { mossy } from '@/ai/mossy';
 import { bus } from '@/core/EventBus';
 import { TEX } from '@/core/textures';
 import { getLevel } from '@/levels/worlds';
@@ -17,6 +18,8 @@ export class HudScene extends Phaser.Scene {
   private scoreText!: Phaser.GameObjects.Text;
   private livesText!: Phaser.GameObjects.Text;
   private toast!: Phaser.GameObjects.Text;
+  private mossyText!: Phaser.GameObjects.Text;
+  private mossyBadge!: Phaser.GameObjects.Text;
   private touch?: TouchControls;
   private unsubscribers: Array<() => void> = [];
   private levelId = '';
@@ -87,14 +90,41 @@ export class HudScene extends Phaser.Scene {
       .setDepth(DEPTH.hud)
       .setAlpha(0);
 
+    // Mossy speaks in its own panel so it never fights the level hint toast.
+    this.mossyText = this.add
+      .text(GAME.WIDTH / 2, 74, '', {
+        fontFamily: GAME.FONT,
+        fontSize: '15px',
+        color: '#d6ffe9',
+        backgroundColor: '#12352bdd',
+        padding: { x: 12, y: 7 },
+        align: 'center',
+        wordWrap: { width: 600 },
+      })
+      .setOrigin(0.5, 0)
+      .setDepth(DEPTH.hud)
+      .setAlpha(0);
+
+    this.mossyBadge = this.add
+      .text(12, GAME.HEIGHT - 10, '', { fontFamily: GAME.MONO, fontSize: '11px', color: '#9fb4d9' })
+      .setOrigin(0, 1)
+      .setDepth(DEPTH.hud);
+    this.refreshBadge();
+
     this.refreshStats();
 
     this.unsubscribers.push(
+      bus.on('mossy:line', ({ text }) => this.showMossy(text)),
+      bus.on('mossy:status', () => this.refreshBadge()),
       bus.on('coins:changed', () => this.refreshStats()),
       bus.on('score:changed', () => this.refreshStats()),
       bus.on('lives:changed', () => this.refreshStats()),
       bus.on('toast', ({ text }) => this.showToast(text)),
     );
+
+    // A death restarts the scene a moment after Mossy spoke: keep the line alive.
+    const recent = mossy.current;
+    if (recent && Date.now() - recent.at < 3500) this.showMossy(recent.text);
 
     if (level?.hint) {
       this.time.delayedCall(400, () => this.showToast(level.hint ?? ''));
@@ -118,6 +148,23 @@ export class HudScene extends Phaser.Scene {
     const filled = '♥'.repeat(gameState.lives);
     const empty = '♡'.repeat(Math.max(0, 3 - gameState.lives));
     this.livesText.setText(filled + empty);
+  }
+
+  private showMossy(text: string): void {
+    this.tweens.killTweensOf(this.mossyText);
+    this.mossyText.setText(`Mossy: ${text}`).setAlpha(0);
+    this.tweens.add({
+      targets: this.mossyText,
+      alpha: 1,
+      duration: 160,
+      hold: 4200,
+      yoyo: true,
+    });
+  }
+
+  private refreshBadge(): void {
+    const state = mossy.online === null ? 'checking' : mossy.online ? 'AI' : 'offline';
+    this.mossyBadge.setText(`Mossy: ${state}`);
   }
 
   private showToast(text: string): void {

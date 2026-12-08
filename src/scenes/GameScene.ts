@@ -18,7 +18,7 @@ import { input } from '@/systems/InputManager';
 import { LevelManager } from '@/systems/LevelManager';
 import { save } from '@/systems/SaveManager';
 import { TuningPanel } from '@/ui/TuningPanel';
-import type { LevelDef, RunResult } from '@/types';
+import type { DeathCause, LevelDef, RunResult } from '@/types';
 
 export interface WorldGroups {
   coins: Phaser.Physics.Arcade.Group;
@@ -48,6 +48,8 @@ export class GameScene extends Phaser.Scene {
 
   private finished = false;
   private dying = false;
+  /** Coin objects in the level, i.e. the crystals Mossy counts. */
+  private crystalsTotal = 0;
   private tuning?: TuningPanel;
   /** Last-seen platform positions, so we can compute their per-frame motion. */
   private platformPrev = new Map<MovingPlatform, { x: number; y: number }>();
@@ -68,6 +70,7 @@ export class GameScene extends Phaser.Scene {
     this.finished = false;
     this.dying = false;
     this.platformPrev.clear();
+    this.crystalsTotal = (def.objects ?? []).filter((o) => o.type === 'coin').length;
     gameState.startLevel(def.id);
     input.clearTransient();
 
@@ -105,6 +108,7 @@ export class GameScene extends Phaser.Scene {
       lives: gameState.lives,
       coins: gameState.coins,
       score: gameState.score,
+      crystalsTotal: this.crystalsTotal,
     });
 
     this.bindKeys();
@@ -127,7 +131,7 @@ export class GameScene extends Phaser.Scene {
     this.player.update(time, delta);
     this.carryRiders();
 
-    if (this.player.y > this.level.heightPx + 120) this.killPlayer();
+    if (this.player.y > this.level.heightPx + 120) this.killPlayer('fall');
   }
 
   /* ------------------------------------------------------------- setup */
@@ -159,7 +163,7 @@ export class GameScene extends Phaser.Scene {
     });
 
     this.physics.add.overlap(this.player, this.groups.hazards, () => {
-      this.killPlayer();
+      this.killPlayer('spike');
     });
 
     this.physics.add.overlap(this.player, this.groups.springs, (_p, object) => {
@@ -194,7 +198,8 @@ export class GameScene extends Phaser.Scene {
   private handleCoin(coin: Coin): void {
     if (!coin.collect()) return;
     gameState.addCoin();
-    this.burst(coin.x, coin.y, 0xffd166, 6);
+    bus.emit('crystal:collected', { collected: gameState.levelCoins, total: this.crystalsTotal });
+    this.burst(coin.x, coin.y, 0x7ef2d0, 6);
   }
 
   private handleEnemy(enemy: Enemy): void {
@@ -214,6 +219,7 @@ export class GameScene extends Phaser.Scene {
 
     if (!player.hurt(enemy.x, this.time.now)) return;
     this.burst(player.x, player.y, 0xff6b6b, 5);
+    this.announceDeath('enemy');
     if (!gameState.loseLife()) this.gameOver();
   }
 
@@ -228,11 +234,22 @@ export class GameScene extends Phaser.Scene {
 
   /* ------------------------------------------------------------- state */
 
-  private killPlayer(): void {
+  /** Tell Mossy (before lives change, so a pity heart can still save the run). */
+  private announceDeath(cause: DeathCause): void {
+    bus.emit('player:died', {
+      levelId: this.levelDef.id,
+      cause,
+      x: this.player.x,
+      y: this.player.y,
+    });
+  }
+
+  private killPlayer(cause: DeathCause): void {
     if (this.dying || this.finished) return;
     this.dying = true;
 
     this.player.kill();
+    this.announceDeath(cause);
     const alive = gameState.loseLife();
     this.cameras.main.shake(140, 0.009);
 

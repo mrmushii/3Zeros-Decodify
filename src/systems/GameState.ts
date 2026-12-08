@@ -20,6 +20,7 @@ class GameState {
     this.coins = 0;
     this.score = 0;
     this.startLevel(levelId);
+    bus.emit('run:started', { levelId });
   }
 
   /** Entering a new level keeps lives/score, resets per-level counters. */
@@ -45,6 +46,12 @@ class GameState {
     this.lives = Math.max(0, this.lives - 1);
     bus.emit('lives:changed', { lives: this.lives });
     return this.lives > 0;
+  }
+
+  /** A bonus life (Mossy's pity heart). */
+  addLife(): void {
+    this.lives += 1;
+    bus.emit('lives:changed', { lives: this.lives });
   }
 
   reset(): void {
