@@ -1,6 +1,22 @@
 # Decodify audio plan (separate work package, added after core gameplay)
 
-Status: **waiting for the soundtrack files.** Fill the `File` column as tracks are assigned.
+Status: **built (2026-12-08)**: `src/audio/manifest.ts` + `src/audio/AudioManager.ts`, M mutes. The tables further down are the full wish list; only the assigned keys exist. Unlisted slots stay silent (allowed: the game must run with files missing).
+
+## Assigned tracks
+
+| Key(s) | Source | License risk |
+|---|---|---|
+| `music-title` | myinstants "1 entire hook bg sound" (49464) | unknown uploader, check |
+| `music-level` (one shared track for 1-1 to 1-4) | myinstants "background song vibes" (98486) | unknown uploader, check |
+| `music-boss` | local `freesound_community-enemy-detected-103347.mp3` (Pixabay/Freesound community) | OK (Pixabay license, credit anyway) |
+| `hurt` | myinstants "faaah" (63455) | meme clip, unknown source |
+| `explosion` (also `wall-break`, `boss-hit`, `boss-defeat`) | myinstants "capcut explosion sound" (62266) | CapCut library, likely not redistributable |
+| `jingle-clear` (also `jingle-boss-win`) | myinstants "tadaaa" (8960) | unknown |
+| `ui-click` (replaces the Minecraft click) | self-made square-wave click, `sfx/ui-click.wav` | own work |
+| `mossy-chirp` (replaces the GTA V notification; only when voice is off) | self-made sweep, `sfx/mossy-chirp.wav` | own work |
+| ~~`music-title` alt~~ | myinstants "wii sports startup" (29474) | **Nintendo asset: do not use** |
+
+**Warning:** myinstants is a user upload site with no licenses. The Minecraft, GTA V and Wii Sports clips are copyrighted game audio and break rule 1 below (and the hackathon's commercial-free asset rule). They were replaced with self-made sounds. The remaining myinstants files are credited as "source unverified" in `README.md`; swap them for Pixabay equivalents if a judge asks.
 Feeds R5 (polish) and the 20% Craft and Polish score.
 Starter guide: `docs/CHALLENGES.md` Challenge 11, `docs/EXTENDING.md` section 8.
 

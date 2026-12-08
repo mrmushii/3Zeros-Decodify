@@ -4,6 +4,7 @@ import '@/content';
 
 import { startMossy } from '@/ai/mossy';
 import { startVoice } from '@/ai/voice';
+import { audio } from '@/audio/AudioManager';
 import { GAME } from '@/config/game';
 import { TUNING } from '@/config/physics';
 import { BootScene, PreloadScene, TitleScene } from '@/scenes/BootScene';
@@ -58,5 +59,6 @@ declare global {
 }
 
 window.__DECODIFY__ = game;
+game.events.once(Phaser.Core.Events.READY, () => audio.start(game));
 
 export default game;

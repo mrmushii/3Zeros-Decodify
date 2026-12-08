@@ -92,6 +92,8 @@ export interface GameEvents {
   'level:complete': { levelId: string; coins: number; score: number; lives: number };
   'game:over': { levelId: string; coins: number; score: number };
   toast: { text: string };
+  /** Play a one-shot sound by manifest key (src/audio/manifest.ts). */
+  sfx: { key: string };
   'tuning:changed': { key: string; value: number };
 }
 

@@ -331,6 +331,7 @@ export class GameScene extends Phaser.Scene {
     });
     this.burst(x, y, 0xff8a3d, 22);
     this.burst(x, y, 0xffd166, 10);
+    bus.emit('sfx', { key: 'explosion' });
     this.cameras.main.shake(190, 0.012);
     this.cameras.main.flash(90, 255, 214, 150);
 
@@ -452,6 +453,7 @@ export class GameScene extends Phaser.Scene {
 
   private pauseGame(): void {
     if (!this.canPause) return;
+    bus.emit('sfx', { key: 'ui-click' });
     this.scene.pause();
     this.scene.launch(SCENES.PAUSE, { levelId: this.levelDef.id });
   }

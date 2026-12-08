@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { GAME, SCENES } from '@/config/game';
 import { resolveTheme } from '@/config/theme';
 import { createBackground } from '@/core/background';
+import { bus } from '@/core/EventBus';
 import { WORLDS, type World } from '@/levels/worlds';
 import { save } from '@/systems/SaveManager';
 import { gameState } from '@/systems/GameState';
@@ -78,7 +79,7 @@ export class LevelSelectScene extends Phaser.Scene {
       .text(
         GAME.WIDTH / 2,
         GAME.HEIGHT - 62,
-        'In a level:  A D move  ·  Space jump  ·  X bomb  ·  R restart  ·  Esc pause',
+        'In a level:  A D move  ·  Space jump  ·  X bomb  ·  R restart  ·  Esc pause  ·  M sound',
         {
           fontFamily: GAME.MONO,
           fontSize: '13px',
@@ -186,12 +187,14 @@ export class LevelSelectScene extends Phaser.Scene {
   }
 
   private move(delta: number): void {
+    bus.emit('sfx', { key: 'ui-click' });
     this.select(this.selected + delta);
   }
 
   private startSelected(): void {
     const card = this.cards[this.selected];
     if (!card) return;
+    bus.emit('sfx', { key: 'ui-click' });
 
     if (card.locked) {
       this.cameras.main.shake(120, 0.004);
