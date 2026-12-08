@@ -219,14 +219,15 @@ export class HudScene extends Phaser.Scene {
 
   private refreshBadge(): void {
     const state = mossy.online === null ? 'checking' : mossy.online ? 'AI' : 'offline';
+    const name = voice.mode === 'groq' ? 'Groq' : 'Vapi';
     const talk =
-      voice.state === 'on'
-        ? 'voice on'
+      voice.mode === 'off'
+        ? 'V: voice'
         : voice.state === 'connecting'
-          ? 'voice...'
+          ? `voice: ${name}...`
           : voice.state === 'failed'
             ? 'voice: browser'
-            : 'V: voice';
+            : `voice: ${name}`;
     this.mossyBadge.setText(`Mossy: ${state}  ·  ${talk}`);
   }
 

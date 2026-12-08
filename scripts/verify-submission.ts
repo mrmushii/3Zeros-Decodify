@@ -99,12 +99,12 @@ if (fs.existsSync(path.join(ROOT, '.env.local'))) {
   console.warn('[WARN] .env.local exists locally. Do not include secrets in your submission.');
 }
 
-const secretHits = scanForSecrets(path.join(ROOT, 'src'));
+const secretHits = [...scanForSecrets(path.join(ROOT, 'src')), ...scanForSecrets(path.join(ROOT, 'api'))];
 if (secretHits.length > 0) {
   console.error(`[FAIL] Possible hardcoded API key found in: ${secretHits.join(', ')}`);
   process.exit(1);
 }
-console.log('[PASS] No hardcoded API keys detected in src/.');
+console.log('[PASS] No hardcoded API keys detected in src/ or api/.');
 
 const leakingVars = viteKeyVars();
 if (leakingVars.length > 0) {

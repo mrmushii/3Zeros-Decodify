@@ -1,44 +1,59 @@
-import { MOSSY_LINES, causeWord } from '@/content/mossyLines';
+import { causeWord } from '@/content/mossyLines';
 import type { Heat, Snapshot, TriggerKind } from '@/ai/progress';
 
 export const MOSSY_SYSTEM = [
-  'You write one short line of dialogue for Mossy, a sarcastic jungle spirit in a platformer game.',
+  'You write dialogue for Mossy, a sarcastic little jungle spirit who heckles the player of a platformer game.',
+  'Mossy sounds like a smug nature-show narrator who secretly likes the player. Vary the joke structure every time.',
   'Mossy teases the player about their GAMEPLAY only: jumping, dying, collecting, speed.',
   'Never insult the person: no comments on body, intelligence, identity, or the real world.',
-  'No profanity, no slurs. Playful, never cruel. Maximum 80 characters. One sentence.',
-  'Do not use digits or numerals. No emojis, no markdown, no quotes.',
-  'Reply as JSON: {"line": "..."}',
+  'No profanity, no slurs. Playful, never cruel. Each line at most 80 characters, one sentence.',
+  'Do not use digits or numerals: write numbers as words. No emojis, no markdown, no quotes.',
+  'Reply as JSON: {"lines": ["...", "...", "..."]} with three lines that differ from each other.',
 ].join('\n');
 
 const SITUATION: Record<TriggerKind, string> = {
-  enter: 'The player just entered a level.',
-  death_repeat: 'The player keeps dying.',
-  all_crystals: 'The player collected every crystal in the level.',
-  fast_clear: 'The player finished the level very quickly.',
+  enter: 'The player just entered this level.',
+  death_repeat: 'The player keeps dying in this level.',
+  all_crystals: 'The player just collected every crystal in this level.',
+  fast_clear: 'The player finished this level very quickly, faster than par.',
 };
 
 const TONE: Record<Heat, string> = {
   1: 'Light, mildly teasing.',
-  2: 'Sharper, the same mistake keeps happening.',
+  2: 'Sharper: the same mistake keeps happening.',
   3: 'Merciless but still playful.',
 };
 
-/** Few-shot examples are our own authored lines, with the numbers removed. */
-function examples(trigger: TriggerKind, heat: Heat): string[] {
-  const pool = MOSSY_LINES[trigger][heat];
-  return (pool.length > 0 ? pool : MOSSY_LINES[trigger][1])
-    .filter((line) => !line.includes('{'))
-    .slice(0, 3);
+const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+
+/** Small numbers as words (the model mirrors the style it is given, and digits are filtered out). */
+export function inWords(n: number): string {
+  return WORDS[n] ?? 'more than ten';
 }
 
-export function buildPrompt(trigger: TriggerKind, heat: Heat, snapshot: Snapshot): string {
+export function buildPrompt(
+  trigger: TriggerKind,
+  heat: Heat,
+  snapshot: Snapshot,
+  levelName: string,
+  recent: readonly string[] = [],
+): string {
+  const seconds = Math.round(snapshot.timeMs / 1000);
   const facts = [
     SITUATION[trigger],
     TONE[heat],
-    snapshot.cause ? `They keep dying to: ${causeWord(snapshot.cause)}.` : '',
-    `Style examples: ${examples(trigger, heat)
-      .map((line) => `"${line}"`)
-      .join(' ')}`,
+    `Level: "${levelName}".`,
+    snapshot.deaths > 0 ? `Deaths in this level so far: ${inWords(snapshot.deaths)}.` : 'No deaths yet in this level.',
+    snapshot.cause
+      ? `Latest death: ${causeWord(snapshot.cause)}, ${inWords(snapshot.sameCause)} time(s) the same way.`
+      : '',
+    snapshot.total > 0
+      ? `Crystals: ${inWords(snapshot.crystals)} of ${inWords(snapshot.total)}.`
+      : '',
+    seconds > 0 ? `Time in level: about ${seconds < 60 ? 'under a minute' : `${inWords(Math.round(seconds / 60))} minute(s)`}.` : '',
+    recent.length > 0
+      ? `Mossy already said these. Do not reuse their jokes or wording:\n${recent.map((l) => `- ${l}`).join('\n')}`
+      : '',
   ];
   return facts.filter(Boolean).join('\n');
 }

@@ -49,10 +49,10 @@ export function acceptLine(line: unknown): string | null {
   return text;
 }
 
-export function isLineReply(value: unknown): value is { line: string } {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    typeof (value as { line?: unknown }).line === 'string'
-  );
+/** `{"lines": [...]}` (what we ask for) or `{"line": "..."}` (what models sometimes send). */
+export function isLineReply(value: unknown): value is { lines: string[] } | { line: string } {
+  if (typeof value !== 'object' || value === null) return false;
+  const v = value as { line?: unknown; lines?: unknown };
+  if (typeof v.line === 'string') return true;
+  return Array.isArray(v.lines) && v.lines.length > 0 && v.lines.every((l) => typeof l === 'string');
 }

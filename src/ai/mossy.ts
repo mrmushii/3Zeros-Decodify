@@ -17,37 +17,53 @@ import type { GameEvents } from '@/types';
  * authored line ready, so the game plays the same with the AI offline.
  */
 
-const CACHE_KEY = 'decodify.mossy.v1';
+const CACHE_KEY = 'decodify.mossy.v2';
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const REQUEST_TIMEOUT_MS = 4000;
+/** Lines kept per pool, and the level at which we ask for more. */
+const POOL_MAX = 4;
+const POOL_REFILL_BELOW = 2;
+/** How many recent lines the model is told not to repeat. */
+const RECENT_MAX = 8;
 
 interface CacheEntry {
-  line: string;
+  lines: string[];
   at: number;
 }
 
+/** A pool of unused AI lines per key. Each line is handed out once. */
 export interface LineStore {
-  get(key: string): string | null;
-  set(key: string, line: string): void;
+  take(key: string): string | null;
+  add(key: string, lines: string[]): void;
+  count(key: string): number;
 }
 
 export interface MossyDeps {
   bus: EventBus<GameEvents>;
   now: () => number;
   store: LineStore;
-  /** Resolves to the model's raw line, or null on any failure. */
-  requestLine: (prompt: string) => Promise<string | null>;
+  /** Resolves to the model's raw lines, or null on any failure. */
+  requestLine: (prompt: string) => Promise<string[] | null>;
   grantHeart: () => void;
   levelName: (levelId: string) => string;
   parTimeMs: (levelId: string) => number | undefined;
 }
 
-export function memoryStore(): LineStore {
-  const map = new Map<string, string>();
-  return { get: (key) => map.get(key) ?? null, set: (key, line) => void map.set(key, line) };
+function addTo(pool: string[], lines: string[]): string[] {
+  const merged = [...pool, ...lines.filter((l) => !pool.includes(l))];
+  return merged.slice(-POOL_MAX);
 }
 
-/** localStorage-backed cache with a TTL; degrades to memory if unavailable. */
+export function memoryStore(): LineStore {
+  const map = new Map<string, string[]>();
+  return {
+    take: (key) => map.get(key)?.shift() ?? null,
+    add: (key, lines) => void map.set(key, addTo(map.get(key) ?? [], lines)),
+    count: (key) => map.get(key)?.length ?? 0,
+  };
+}
+
+/** localStorage-backed pools with a TTL; degrades to memory if unavailable. */
 export function browserStore(now: () => number = Date.now): LineStore {
   const fallback = memoryStore();
   const read = (): Record<string, CacheEntry> => {
@@ -58,21 +74,33 @@ export function browserStore(now: () => number = Date.now): LineStore {
       return {};
     }
   };
+  const write = (all: Record<string, CacheEntry>): boolean => {
+    try {
+      localStorage.setItem(CACHE_KEY, JSON.stringify(all));
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const live = (entry: CacheEntry | undefined): string[] =>
+    entry && Array.isArray(entry.lines) && now() - entry.at < CACHE_TTL_MS ? entry.lines : [];
   return {
-    get(key) {
-      const entry = read()[key];
-      if (entry && now() - entry.at < CACHE_TTL_MS) return entry.line;
-      return fallback.get(key);
+    take(key) {
+      const all = read();
+      const lines = live(all[key]);
+      const line = lines.shift() ?? null;
+      if (line === null) return fallback.take(key);
+      all[key] = { lines, at: all[key]!.at };
+      write(all);
+      return line;
     },
-    set(key, line) {
-      fallback.set(key, line);
-      try {
-        const all = read();
-        all[key] = { line, at: now() };
-        localStorage.setItem(CACHE_KEY, JSON.stringify(all));
-      } catch {
-        /* storage full or blocked: memory fallback is enough */
-      }
+    add(key, lines) {
+      const all = read();
+      all[key] = { lines: addTo(live(all[key]), lines), at: now() };
+      if (!write(all)) fallback.add(key, lines);
+    },
+    count(key) {
+      return live(read()[key]).length || fallback.count(key);
     },
   };
 }
@@ -87,6 +115,8 @@ export class MossyDirector {
   /** One request per trigger+heat, so a greeting never blocks a roast. */
   private inFlight = new Set<string>();
   private nullStreak = 0;
+  /** Recent lines (AI and authored), newest last, sent to the model as "do not repeat". */
+  private recent: string[] = [];
 
   constructor(private readonly deps: MossyDeps) {}
 
@@ -121,8 +151,9 @@ export class MossyDirector {
     this.deps.bus.emit('mossy:status', { online });
   }
 
-  private cacheKey(trigger: TriggerKind, heat: Heat): string {
-    return `${trigger}:${heat}`;
+  /** Pools are per level, so a line that names the level never shows elsewhere. */
+  private cacheKey(trigger: TriggerKind, heat: Heat, levelId: string): string {
+    return `${trigger}:${heat}:${levelId}`;
   }
 
   private say(decision: Decision | null): void {
@@ -130,8 +161,9 @@ export class MossyDirector {
     const { trigger, heat, snapshot } = decision;
     const levelName = this.deps.levelName(snapshot.levelId);
 
-    // Cached AI line if we have one (heat 3 is authored-only), else authored.
-    const cached = heat < 3 ? this.deps.store.get(this.cacheKey(trigger, heat)) : null;
+    // Unused AI line if the pool has one (heat 3 is authored-only), else authored.
+    const key = this.cacheKey(trigger, heat, snapshot.levelId);
+    const cached = heat < 3 ? this.deps.store.take(key) : null;
     let text = cached ?? authoredLine(trigger, heat, snapshot, levelName);
     const source = cached ? 'ai' : 'offline';
     if (decision.pityHeart) {
@@ -142,23 +174,30 @@ export class MossyDirector {
     this.progress.markSpoke(this.deps.now());
     this.current = { text, source, at: this.deps.now() };
     this.deps.bus.emit('mossy:line', { text, source });
+    this.recent = [...this.recent, text].slice(-RECENT_MAX);
 
-    if (heat < 3) void this.refill(decision);
+    if (heat < 3 && this.deps.store.count(key) < POOL_REFILL_BELOW) void this.refill(decision, levelName);
   }
 
   /** Fetch a fresh line in the background to fill the cache for next time. */
-  private async refill(decision: Decision): Promise<void> {
-    const key = this.cacheKey(decision.trigger, decision.heat);
+  private async refill(decision: Decision, levelName: string): Promise<void> {
+    const key = this.cacheKey(decision.trigger, decision.heat, decision.snapshot.levelId);
     if (this.inFlight.has(key) || this.online === false) return;
     this.inFlight.add(key);
     try {
       const raw = await this.deps.requestLine(
-        buildPrompt(decision.trigger, decision.heat, decision.snapshot),
+        buildPrompt(decision.trigger, decision.heat, decision.snapshot, levelName, this.recent),
       );
-      const line = acceptLine(raw);
-      if (raw === null) this.recordFailure();
-      else this.recordSuccess();
-      if (line) this.deps.store.set(key, line);
+      if (raw === null) {
+        this.recordFailure();
+        return;
+      }
+      this.recordSuccess();
+      const lines = raw
+        .map(acceptLine)
+        .filter((l): l is string => l !== null && !this.recent.includes(l));
+      if (lines.length < raw.length) console.info(`[mossy] filter kept ${lines.length}/${raw.length} lines`);
+      if (lines.length > 0) this.deps.store.add(key, lines);
     } catch {
       this.recordFailure();
     } finally {
@@ -177,13 +216,14 @@ export class MossyDirector {
   }
 }
 
-async function requestLine(prompt: string): Promise<string | null> {
+async function requestLine(prompt: string): Promise<string[] | null> {
   const reply = await askJson(prompt, isLineReply, {
     system: MOSSY_SYSTEM,
-    temperature: 0.5,
+    temperature: 0.95,
     timeoutMs: REQUEST_TIMEOUT_MS,
   });
-  return reply?.line ?? null;
+  if (!reply) return null;
+  return 'lines' in reply ? reply.lines : [reply.line];
 }
 
 export const mossy = new MossyDirector({
