@@ -42,7 +42,7 @@ AI_API_KEY=your-key
 VITE_AI_MODEL=your-model-name
 ```
 
-The key is added on the server by one guarded proxy (`api/_lib/llmProxy.ts`), used by both the dev server (`npm run dev`) and the Vercel function (`api/llm/[...path].ts`). It never reaches the browser or `src/`. The proxy forwards only three routes (models, chat, speech), forces the model, caps the reply size and drops every other field. `npm run check` fails if a key ends up in `src/`, `api/`, a `VITE_` variable or `dist/`.
+The key is added on the server by one guarded proxy (`api/_lib/llmProxy.ts`), used by both the dev server (`npm run dev`) and the Vercel function (`api/llm.ts`). It never reaches the browser or `src/`. The proxy forwards only three routes (models, chat, speech), forces the model, caps the reply size and drops every other field. `npm run check` fails if a key ends up in `src/`, `api/`, a `VITE_` variable or `dist/`.
 
 **Why lines differ every time:** each request carries the level, death count and cause, crystals and time, plus the last eight lines Mossy said with "do not repeat these". Each request returns three lines into a small pool per situation and level, and each line is used once.
 

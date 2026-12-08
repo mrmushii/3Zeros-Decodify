@@ -1,6 +1,6 @@
 /**
  * The only door from the browser to the AI provider, shared by the Vercel
- * function (api/llm/[...path].ts) and the Vite dev server (vite.config.ts).
+ * function (api/llm.ts) and the Vite dev server (vite.config.ts).
  *
  * The endpoint is public, so it spends our quota for anyone who finds it.
  * It therefore forwards only three exact routes, rebuilds every request body
