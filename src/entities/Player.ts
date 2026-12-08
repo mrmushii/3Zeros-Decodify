@@ -69,7 +69,9 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     const onGround = this.body.blocked.down;
 
     // Terminal velocity is enforced here so the tuning panel can change it.
-    this.body.setMaxVelocity(TUNING.maxRun * 2.2, TUNING.maxFall);
+    // The cap must allow the spring launch (upward), so falling is clamped by hand.
+    this.body.setMaxVelocity(TUNING.maxRun * 2.2, Math.max(TUNING.maxFall, TUNING.springVelocity));
+    if (this.body.velocity.y > TUNING.maxFall) this.body.setVelocityY(TUNING.maxFall);
 
     // --- coyote time + jump buffer -------------------------------------
     this.coyote = onGround ? TUNING.coyoteMs : Math.max(0, this.coyote - delta);

@@ -3,6 +3,7 @@ import Phaser from 'phaser';
 import '@/content';
 
 import { startMossy } from '@/ai/mossy';
+import { startVoice } from '@/ai/voice';
 import { GAME } from '@/config/game';
 import { TUNING } from '@/config/physics';
 import { BootScene, PreloadScene, TitleScene } from '@/scenes/BootScene';
@@ -45,6 +46,7 @@ const config: Phaser.Types.Core.GameConfig = {
 };
 
 startMossy();
+startVoice();
 
 const game = new Phaser.Game(config);
 

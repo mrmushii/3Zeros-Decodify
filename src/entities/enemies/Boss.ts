@@ -29,9 +29,10 @@ const TINT = 0xff6a55;
  */
 export class Boss extends Enemy {
   private phase: Phase = 'sleep';
-  private phaseUntil = 0;
+  /** Time left in the current phase, counted down with the frame delta so a pause cannot skip it. */
+  private phaseLeft = 0;
   private chargeDir = 1;
-  private invulnUntil = 0;
+  private invulnLeft = 0;
   private hp = MAX_HP;
   private readonly minX: number;
   private readonly maxX: number;
@@ -59,14 +60,19 @@ export class Boss extends Enemy {
     return this.hp <= 1 ? 400 : 310;
   }
 
-  protected tick(time: number): void {
+  protected tick(time: number, delta: number): void {
     const player = (this.scene as GameScene).player;
     if (!player) return;
+
+    // Clamp delta: the first frame after a pause can be huge.
+    const dt = Math.min(delta, 50);
+    this.phaseLeft -= dt;
+    this.invulnLeft = Math.max(0, this.invulnLeft - dt);
 
     if (this.phase === 'sleep') {
       this.setVelocityX(0);
       if (Math.abs(player.x - this.x) < WAKE_DISTANCE) {
-        this.enter('patrol', time, 1200);
+        this.enter('patrol', 1200);
         this.announce(true);
       }
       return;
@@ -75,7 +81,7 @@ export class Boss extends Enemy {
     if (this.phase === 'stunned') {
       this.setVelocityX(0);
       this.setTint(Math.floor(time / 120) % 2 === 0 ? 0x9aa4ff : TINT);
-      if (time > this.phaseUntil) this.enter('patrol', time, 1300);
+      if (this.phaseLeft <= 0) this.enter('patrol', 1300);
       return;
     }
 
@@ -83,49 +89,46 @@ export class Boss extends Enemy {
       const dir = Math.sign(player.x - this.x) || 1;
       this.setVelocityX(dir * this.speed);
       this.setFlipX(dir > 0);
-      if (time > this.phaseUntil) {
+      if (this.phaseLeft <= 0) {
         this.chargeDir = dir;
-        this.enter('windup', time, 850);
+        this.enter('windup', 850);
       }
     } else if (this.phase === 'windup') {
       // The tell: stand still, flash and swell.
       this.setVelocityX(0);
       this.setTint(Math.floor(time / 70) % 2 === 0 ? 0xffffff : TINT);
       this.setScale(SCALE * (1 + 0.04 * Math.sin(time / 40)));
-      if (time > this.phaseUntil) {
-        this.setScale(SCALE);
-        this.setTint(TINT);
-        this.enter('charge', time, 1400);
+      if (this.phaseLeft <= 0) {
+        this.enter('charge', 1400);
       }
     } else if (this.phase === 'charge') {
       this.setVelocityX(this.chargeDir * this.chargeSpeed);
       this.setFlipX(this.chargeDir > 0);
       const slammed = this.body.blocked.left || this.body.blocked.right;
-      if (slammed || time > this.phaseUntil) this.stun(time, 1100, slammed);
+      if (slammed || this.phaseLeft <= 0) this.stun(1100, slammed);
     }
 
     if (this.x < this.minX) {
       this.x = this.minX;
-      if (this.phase === 'charge') this.stun(time, 1100, true);
+      if (this.phase === 'charge') this.stun(1100, true);
     } else if (this.x > this.maxX) {
       this.x = this.maxX;
-      if (this.phase === 'charge') this.stun(time, 1100, true);
+      if (this.phase === 'charge') this.stun(1100, true);
     }
   }
 
   override blast(): boolean {
-    const now = this.scene.time.now;
-    if (this.phase === 'dead' || now < this.invulnUntil) return false;
+    if (this.phase === 'dead' || this.invulnLeft > 0) return false;
 
     this.hp -= 1;
-    this.invulnUntil = now + 900;
+    this.invulnLeft = 900;
     this.announce(true);
     if (this.hp <= 0) {
       this.kill();
       return true;
     }
     this.setScale(SCALE);
-    this.stun(now, 1500, false);
+    this.stun(1500, false);
     return false;
   }
 
@@ -160,14 +163,16 @@ export class Boss extends Enemy {
     bus.emit('toast', { text: 'The Behemoth dropped a key! Open the gate.' });
   }
 
-  private enter(phase: Phase, time: number, durationMs: number): void {
+  private enter(phase: Phase, durationMs: number): void {
     this.phase = phase;
-    this.phaseUntil = time + durationMs;
+    this.phaseLeft = durationMs;
+    // Every phase starts clean: no leftover stun tint or wind-up swelling.
+    this.setTint(TINT);
+    this.setScale(SCALE);
   }
 
-  private stun(time: number, durationMs: number, slammed: boolean): void {
-    this.enter('stunned', time, durationMs);
-    this.setScale(SCALE);
+  private stun(durationMs: number, slammed: boolean): void {
+    this.enter('stunned', durationMs);
     if (slammed) {
       (this.scene as GameScene).cameras.main.shake(180, 0.01);
     }

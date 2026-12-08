@@ -88,6 +88,7 @@ export interface GameEvents {
   'crystal:collected': { collected: number; total: number };
   'mossy:line': { text: string; source: 'ai' | 'offline' };
   'mossy:status': { online: boolean };
+  'voice:status': { state: 'off' | 'connecting' | 'on' | 'failed'; wanted: boolean };
   'level:complete': { levelId: string; coins: number; score: number; lives: number };
   'game:over': { levelId: string; coins: number; score: number };
   toast: { text: string };

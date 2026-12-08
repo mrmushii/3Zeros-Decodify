@@ -1,9 +1,11 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { mossy } from '@/ai/mossy';
+import { voice } from '@/ai/voice';
 import { bus } from '@/core/EventBus';
 import { TEX } from '@/core/textures';
 import { getLevel } from '@/levels/worlds';
+import type { GameScene } from '@/scenes/GameScene';
 import { gameState } from '@/systems/GameState';
 import { TouchControls } from '@/ui/TouchControls';
 
@@ -27,6 +29,7 @@ export class HudScene extends Phaser.Scene {
   private bombIcon!: Phaser.GameObjects.Image;
   private bombHint!: Phaser.GameObjects.Text;
   private touch?: TouchControls;
+  private toastTimer?: Phaser.Time.TimerEvent;
   private unsubscribers: Array<() => void> = [];
   private levelId = '';
 
@@ -145,6 +148,7 @@ export class HudScene extends Phaser.Scene {
       bus.on('inventory:changed', () => this.refreshInventory()),
       bus.on('boss:hp', (boss) => this.showBoss(boss)),
       bus.on('mossy:status', () => this.refreshBadge()),
+      bus.on('voice:status', () => this.refreshBadge()),
       bus.on('coins:changed', () => this.refreshStats()),
       bus.on('score:changed', () => this.refreshStats()),
       bus.on('lives:changed', () => this.refreshStats()),
@@ -215,11 +219,20 @@ export class HudScene extends Phaser.Scene {
 
   private refreshBadge(): void {
     const state = mossy.online === null ? 'checking' : mossy.online ? 'AI' : 'offline';
-    this.mossyBadge.setText(`Mossy: ${state}`);
+    const talk =
+      voice.state === 'on'
+        ? 'voice on'
+        : voice.state === 'connecting'
+          ? 'voice...'
+          : voice.state === 'failed'
+            ? 'voice: browser'
+            : 'V: voice';
+    this.mossyBadge.setText(`Mossy: ${state}  ·  ${talk}`);
   }
 
   private showToast(text: string): void {
     this.tweens.killTweensOf(this.toast);
+    this.toastTimer?.remove(false);
     this.toast.setText(text).setAlpha(0);
 
     this.tweens.add({
@@ -227,7 +240,7 @@ export class HudScene extends Phaser.Scene {
       alpha: 1,
       duration: 180,
       onComplete: () => {
-        this.time.delayedCall(4200, () => {
+        this.toastTimer = this.time.delayedCall(4200, () => {
           this.tweens.add({ targets: this.toast, alpha: 0, duration: 400 });
         });
       },
@@ -236,6 +249,8 @@ export class HudScene extends Phaser.Scene {
 
   private pauseGame(): void {
     if (this.scene.isPaused(SCENES.GAME)) return;
+    const game = this.scene.get(SCENES.GAME) as GameScene;
+    if (!game.canPause) return;
     this.scene.pause(SCENES.GAME);
     this.scene.launch(SCENES.PAUSE, { levelId: this.levelId });
   }

@@ -62,7 +62,7 @@ registerEntity('enemy.boss', (scene, spec) => {
     scene,
     spec.x,
     spec.y,
-    arenaBounds(Number(spec.minX ?? 0), Number(spec.maxX ?? 0)),
+    arenaBounds(Number(spec.minX ?? 0), Number(spec.maxX ?? 9999)),
   );
 });
 registerEntity('bomb.pickup', (scene, spec) => new BombPickup(scene, spec.x, spec.y));

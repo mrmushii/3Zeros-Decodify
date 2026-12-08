@@ -59,6 +59,8 @@ export class GameScene extends Phaser.Scene {
 
   private finished = false;
   private dying = false;
+  /** The last life is gone and the run is about to end: no restart, no pause. */
+  private gameOverPending = false;
   /** Coin objects in the level, i.e. the crystals Mossy counts. */
   private crystalsTotal = 0;
   private tuning?: TuningPanel;
@@ -80,6 +82,7 @@ export class GameScene extends Phaser.Scene {
     this.levelDef = def;
     this.finished = false;
     this.dying = false;
+    this.gameOverPending = false;
     this.platformPrev.clear();
     this.crystalsTotal = (def.objects ?? []).filter((o) => o.type === 'coin').length;
     gameState.startLevel(def.id);
@@ -193,7 +196,9 @@ export class GameScene extends Phaser.Scene {
     });
     this.physics.add.overlap(this.player, this.groups.bombPickups, (_p, object) => {
       if ((object as BombPickup).take()) {
-        bus.emit('toast', { text: 'Bomb ready. Press X to drop it (move first to toss it).' });
+        bus.emit('toast', {
+          text: 'Bomb ready. X drops it at your feet: stand on it for a bomb-jump, or move first to toss it.',
+        });
       }
     });
 
@@ -228,7 +233,8 @@ export class GameScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-ESC', () => this.pauseGame());
     this.input.keyboard?.on('keydown-P', () => this.pauseGame());
     this.input.keyboard?.on('keydown-R', () => {
-      if (!this.finished) this.scene.restart({ levelId: this.levelDef.id });
+      if (!this.finished && !this.gameOverPending)
+        this.scene.restart({ levelId: this.levelDef.id });
     });
     this.input.keyboard?.on('keydown-BACKTICK', () => {
       if (!this.tuning) this.tuning = new TuningPanel(this);
@@ -269,7 +275,10 @@ export class GameScene extends Phaser.Scene {
     if (!player.hurt(enemy.x, this.time.now)) return;
     this.burst(player.x, player.y, 0xff6b6b, 5);
     this.announceDeath('enemy');
-    if (!gameState.loseLife()) this.gameOver();
+    if (!gameState.loseLife()) {
+      this.gameOverPending = true;
+      this.gameOver();
+    }
   }
 
   private handleKey(key: Key): void {
@@ -333,7 +342,9 @@ export class GameScene extends Phaser.Scene {
       }
     }
 
-    for (const child of this.groups.enemies.getChildren()) {
+    // A blast that goes off while you are dying must not score or kill the boss.
+    const playing = !this.dying && !this.finished && !this.player.dead;
+    for (const child of playing ? this.groups.enemies.getChildren() : []) {
       const enemy = child as Enemy;
       const box = enemy.body;
       if (enemy.alive && rectInBlast(x, y, box)) {
@@ -376,6 +387,7 @@ export class GameScene extends Phaser.Scene {
     this.player.kill();
     this.announceDeath(cause);
     const alive = gameState.loseLife();
+    if (!alive) this.gameOverPending = true;
     this.cameras.main.shake(140, 0.009);
 
     this.time.delayedCall(780, () => {
@@ -433,8 +445,13 @@ export class GameScene extends Phaser.Scene {
     this.scene.start(SCENES.RESULT, result);
   }
 
+  /** Pause is allowed while playing; not during a death, a finish or a pending game over. */
+  get canPause(): boolean {
+    return !this.finished && !this.dying && !this.gameOverPending;
+  }
+
   private pauseGame(): void {
-    if (this.finished || this.dying) return;
+    if (!this.canPause) return;
     this.scene.pause();
     this.scene.launch(SCENES.PAUSE, { levelId: this.levelDef.id });
   }
