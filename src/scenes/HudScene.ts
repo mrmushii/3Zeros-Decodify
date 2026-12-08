@@ -9,7 +9,8 @@ import { getLevel } from '@/levels/worlds';
 import type { GameScene } from '@/scenes/GameScene';
 import { gameState } from '@/systems/GameState';
 import { input } from '@/systems/InputManager';
-import { TouchControls } from '@/ui/TouchControls';
+import { addFullscreenButton } from '@/ui/fullscreen';
+import { isTapBombEnabled, isTouchDevice, TouchControls } from '@/ui/TouchControls';
 
 const HUD_HEIGHT = 44;
 const HUD_CENTER_Y = HUD_HEIGHT / 2;
@@ -21,9 +22,15 @@ const HUD_CENTER_Y = HUD_HEIGHT / 2;
  * never block the hero, floor enemies, spikes, or jump arcs.
  */
 export class HudScene extends Phaser.Scene {
+  private hudBg!: Phaser.GameObjects.Rectangle;
+  private hudLine!: Phaser.GameObjects.Rectangle;
+  private coinIcon!: Phaser.GameObjects.Image;
   private coinsText!: Phaser.GameObjects.Text;
   private scoreText!: Phaser.GameObjects.Text;
+  private levelTitle!: Phaser.GameObjects.Text;
   private livesText!: Phaser.GameObjects.Text;
+  private pauseBtn!: Phaser.GameObjects.Text;
+  private fsBtn!: Phaser.GameObjects.Text;
   private toast!: Phaser.GameObjects.Text;
   private mossyText!: Phaser.GameObjects.Text;
   private mossyBadge!: Phaser.GameObjects.Text;
@@ -50,19 +57,19 @@ export class HudScene extends Phaser.Scene {
     this.bossActive = false;
     const level = getLevel(this.levelId);
 
-    this.add
-      .rectangle(0, 0, GAME.WIDTH, HUD_HEIGHT, 0x0b1220, 0.86)
+    this.hudBg = this.add
+      .rectangle(0, 0, this.scale.width, HUD_HEIGHT, 0x0b1220, 0.86)
       .setOrigin(0)
       .setScrollFactor(0)
       .setDepth(DEPTH.hud - 1);
 
-    this.add
-      .rectangle(0, HUD_HEIGHT, GAME.WIDTH, 1, 0x2d3d56, 0.9)
+    this.hudLine = this.add
+      .rectangle(0, HUD_HEIGHT, this.scale.width, 1, 0x2d3d56, 0.9)
       .setOrigin(0)
       .setScrollFactor(0)
       .setDepth(DEPTH.hud - 1);
 
-    this.add.image(22, HUD_CENTER_Y, TEX.coin).setScrollFactor(0).setDepth(DEPTH.hud);
+    this.coinIcon = this.add.image(22, HUD_CENTER_Y, TEX.coin).setScrollFactor(0).setDepth(DEPTH.hud);
 
     this.coinsText = this.add
       .text(38, HUD_CENTER_Y, '', { fontFamily: GAME.FONT, fontSize: '16px', color: '#ffe9a8' })
@@ -85,8 +92,8 @@ export class HudScene extends Phaser.Scene {
       .setDepth(DEPTH.hud);
     this.refreshInventory();
 
-    this.add
-      .text(GAME.WIDTH / 2, HUD_CENTER_Y, level?.name ?? '', {
+    this.levelTitle = this.add
+      .text(this.scale.width / 2, HUD_CENTER_Y, level?.name ?? '', {
         fontFamily: GAME.FONT,
         fontSize: '16px',
         fontStyle: 'bold',
@@ -97,7 +104,7 @@ export class HudScene extends Phaser.Scene {
       .setShadow(0, 1, '#00000099', 2);
 
     this.mossyBadge = this.add
-      .text(GAME.WIDTH - 134, HUD_CENTER_Y, '', {
+      .text(0, HUD_CENTER_Y, '', {
         fontFamily: GAME.MONO,
         fontSize: '12px',
         color: '#c5d8f5',
@@ -114,7 +121,7 @@ export class HudScene extends Phaser.Scene {
     this.refreshBadge();
 
     this.livesText = this.add
-      .text(GAME.WIDTH - 48, HUD_CENTER_Y, '', {
+      .text(0, HUD_CENTER_Y, '', {
         fontFamily: GAME.FONT,
         fontSize: '19px',
         color: '#ff8ba5',
@@ -122,11 +129,14 @@ export class HudScene extends Phaser.Scene {
       .setOrigin(1, 0.5)
       .setDepth(DEPTH.hud);
 
-    this.add
-      .text(GAME.WIDTH - 20, HUD_CENTER_Y, '❚❚', {
+    this.fsBtn = addFullscreenButton(this, DEPTH.hud, 0, HUD_CENTER_Y);
+
+    this.pauseBtn = this.add
+      .text(0, HUD_CENTER_Y, '❚❚', {
         fontFamily: GAME.MONO,
         fontSize: '15px',
         color: '#ffffff',
+        padding: { x: 6, y: 6 },
       })
       .setOrigin(0.5)
       .setDepth(DEPTH.hud)
@@ -206,16 +216,75 @@ export class HudScene extends Phaser.Scene {
       this.time.delayedCall(350, () => this.showToast(level.hint ?? ''));
     }
 
-    if (typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches) {
+    if (isTouchDevice()) {
       this.touch = new TouchControls(this);
+      this.input.on(
+        'pointerdown',
+        (pointer: Phaser.Input.Pointer, currentlyOver: Phaser.GameObjects.GameObject[]) => {
+          if (!isTapBombEnabled()) return;
+          if (this.scene.isPaused(SCENES.GAME)) return;
+          if (pointer.y <= HUD_HEIGHT || currentlyOver.length > 0) return;
+          input.setTouch('bomb', true);
+          input.setTouch('bomb', false);
+        },
+      );
     }
 
+    this.layout(this.scale.width, this.scale.height);
+    const onResize = (gameSize: Phaser.Structs.Size): void => {
+      this.layout(gameSize.width, gameSize.height);
+    };
+    this.scale.on('resize', onResize);
+
     this.events.once('shutdown', () => {
+      this.scale.off('resize', onResize);
       this.unsubscribers.forEach((off) => off());
       this.unsubscribers = [];
       this.touch?.destroy();
       this.touch = undefined;
     });
+  }
+
+  private layout(w: number, h: number): void {
+    const compact = w < 540;
+    const tight = w < 420;
+
+    this.hudBg.setSize(w, HUD_HEIGHT);
+    this.hudLine.setSize(w, 1);
+
+    this.coinIcon.setPosition(tight ? 16 : 22, HUD_CENTER_Y);
+    this.coinsText.setPosition(tight ? 30 : 38, HUD_CENTER_Y);
+    this.scoreText
+      .setPosition(tight ? 68 : 96, HUD_CENTER_Y)
+      .setFontSize(tight ? 11 : 13);
+
+    const invBase = tight ? 142 : compact ? 168 : 208;
+    this.keyIcon.setPosition(invBase, HUD_CENTER_Y);
+    this.bombIcon.setPosition(invBase + (tight ? 24 : 32), HUD_CENTER_Y);
+    this.bombHint.setPosition(invBase + (tight ? 38 : 48), HUD_CENTER_Y).setVisible(!tight);
+
+    this.levelTitle.setPosition(w / 2, HUD_CENTER_Y).setVisible(w >= 720);
+
+    this.pauseBtn.setPosition(w - 20, HUD_CENTER_Y);
+    this.fsBtn.setPosition(w - 52, HUD_CENTER_Y);
+    const livesX = this.fsBtn.visible ? w - 74 : w - 46;
+    this.livesText.setPosition(livesX, HUD_CENTER_Y).setFontSize(tight ? 16 : 19);
+
+    if (w < 520) {
+      this.mossyBadge.setPosition(w - 10, HUD_HEIGHT + 18);
+    } else {
+      this.mossyBadge.setPosition(livesX - (tight ? 62 : 76), HUD_CENTER_Y);
+    }
+
+    const wrapW = Math.max(220, w - 32);
+    this.mossyText.setPosition(w / 2, w < 520 ? HUD_HEIGHT + 34 : HUD_HEIGHT + 4).setWordWrapWidth(wrapW);
+    this.toast.setX(w / 2).setWordWrapWidth(wrapW);
+
+    const barScale = Math.min(1, (w - 40) / 326);
+    this.bossBar.setPosition(w / 2, this.touch ? h - 134 : h - 16).setScale(barScale);
+
+    this.touch?.layout(w, h);
+    this.positionToast();
   }
 
   private refreshStats(): void {
@@ -310,11 +379,16 @@ export class HudScene extends Phaser.Scene {
    * Keep toasts out of the boss HP bar AND never overlapping Mossy's banner.
    */
   private positionToast(): void {
-    if (this.bossActive) {
-      const y = this.mossyVisible ? Math.ceil(this.mossyText.y + this.mossyText.height + 4) : HUD_HEIGHT + 4;
+    const h = this.scale.height;
+    if (this.bossActive || this.touch) {
+      const y = this.mossyVisible
+        ? Math.ceil(this.mossyText.y + this.mossyText.height + 4)
+        : this.scale.width < 520
+          ? HUD_HEIGHT + 34
+          : HUD_HEIGHT + 4;
       this.toast.setOrigin(0.5, 0).setY(y);
     } else {
-      this.toast.setOrigin(0.5, 1).setY(GAME.HEIGHT - 4);
+      this.toast.setOrigin(0.5, 1).setY(h - 4);
     }
   }
 

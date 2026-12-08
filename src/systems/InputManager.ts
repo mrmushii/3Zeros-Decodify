@@ -15,11 +15,13 @@ const BOMB_KEYS = ['KeyX'];
 
 const CAPTURED = new Set([...LEFT_KEYS, ...RIGHT_KEYS, ...DOWN_KEYS, ...JUMP_KEYS, ...BOMB_KEYS]);
 
+export type TouchAction = 'left' | 'right' | 'jump' | 'bomb';
+
 class InputManager {
   private held = new Set<string>();
   private jumpQueued = false;
   private bombQueued = false;
-  private touch = { left: false, right: false, jump: false };
+  private touch = { left: false, right: false, jump: false, bomb: false };
 
   constructor() {
     if (typeof window === 'undefined') return;
@@ -47,7 +49,7 @@ class InputManager {
 
   private onBlur = (): void => {
     this.held.clear();
-    this.touch.left = this.touch.right = this.touch.jump = false;
+    this.touch.left = this.touch.right = this.touch.jump = this.touch.bomb = false;
   };
 
   get left(): boolean {
@@ -85,9 +87,10 @@ class InputManager {
   }
 
   /** Called by on-screen touch buttons. */
-  setTouch(action: 'left' | 'right' | 'jump', down: boolean): void {
+  setTouch(action: TouchAction, down: boolean): void {
     this.touch[action] = down;
     if (action === 'jump' && down) this.jumpQueued = true;
+    if (action === 'bomb' && down) this.bombQueued = true;
   }
 
   /** Drop transient state between levels so a held key does not leak. */

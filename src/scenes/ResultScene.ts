@@ -10,6 +10,14 @@ import type { RunResult } from '@/types';
 /** End-of-level / game-over screen. */
 export class ResultScene extends Phaser.Scene {
   private result!: RunResult;
+  private backdrop!: Phaser.GameObjects.Rectangle;
+  private titleText!: Phaser.GameObjects.Text;
+  private levelText!: Phaser.GameObjects.Text;
+  private statsText!: Phaser.GameObjects.Text;
+  private bestText?: Phaser.GameObjects.Text;
+  private primaryBtn!: Button;
+  private secondaryBtn!: Button;
+  private footerText!: Phaser.GameObjects.Text;
 
   constructor() {
     super(SCENES.RESULT);
@@ -22,25 +30,26 @@ export class ResultScene extends Phaser.Scene {
     const next = nextLevel(data.levelId);
     const best = save.bestFor(data.levelId);
 
-    this.add
-      .rectangle(0, 0, GAME.WIDTH, GAME.HEIGHT, complete ? 0x10251c : 0x26141a, 0.92)
+    this.backdrop = this.add
+      .rectangle(0, 0, this.scale.width, this.scale.height, complete ? 0x10251c : 0x26141a, 0.92)
       .setOrigin(0)
       .setDepth(DEPTH.background);
 
-    this.add
-      .text(GAME.WIDTH / 2, 118, complete ? 'LEVEL COMPLETE' : 'GAME OVER', {
+    this.titleText = this.add
+      .text(0, 0, complete ? 'LEVEL COMPLETE' : 'GAME OVER', {
         fontFamily: GAME.FONT,
         fontSize: '54px',
         fontStyle: 'bold',
         color: complete ? '#b7f0c8' : '#ffb4b4',
         stroke: '#0b1220',
         strokeThickness: 8,
+        align: 'center',
       })
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
 
-    this.add
-      .text(GAME.WIDTH / 2, 172, level?.name ?? data.levelId, {
+    this.levelText = this.add
+      .text(0, 0, level?.name ?? data.levelId, {
         fontFamily: GAME.FONT,
         fontSize: '20px',
         color: '#eaf3ff',
@@ -56,8 +65,8 @@ export class ResultScene extends Phaser.Scene {
         ]
       : [`Crystals collected   ${data.coins}`, `Score                ${data.score}`];
 
-    this.add
-      .text(GAME.WIDTH / 2, 236, lines.join('\n'), {
+    this.statsText = this.add
+      .text(0, 0, lines.join('\n'), {
         fontFamily: GAME.MONO,
         fontSize: '17px',
         color: '#dbe7ff',
@@ -67,40 +76,48 @@ export class ResultScene extends Phaser.Scene {
       .setOrigin(0.5, 0)
       .setDepth(DEPTH.overlay);
 
-    if (complete && best) {
-      this.add
-        .text(
-          GAME.WIDTH / 2,
-          316,
-          `best on this level   ${best.coins} crystals  ·  ${best.score} pts`,
-          {
-            fontFamily: GAME.MONO,
-            fontSize: '13px',
-            color: '#9fb4cc',
-          },
-        )
-        .setOrigin(0.5)
-        .setDepth(DEPTH.overlay);
-    }
+    this.bestText =
+      complete && best
+        ? this.add
+            .text(
+              0,
+              0,
+              `best on this level   ${best.coins} crystals  ·  ${best.score} pts`,
+              {
+                fontFamily: GAME.MONO,
+                fontSize: '13px',
+                color: '#9fb4cc',
+                align: 'center',
+              },
+            )
+            .setOrigin(0.5)
+            .setDepth(DEPTH.overlay)
+        : undefined;
 
     if (complete && next) {
-      new Button(this, GAME.WIDTH / 2, 392, `Next: ${next.name}`, {
+      this.primaryBtn = new Button(this, 0, 0, `Next: ${next.name}`, {
         primary: true,
         onClick: () => this.startNext(next.id),
       });
-      new Button(this, GAME.WIDTH / 2, 452, 'Retry this level', { onClick: () => this.retry() });
+      this.secondaryBtn = new Button(this, 0, 0, 'Retry this level', {
+        onClick: () => this.retry(),
+      });
     } else if (!complete) {
-      new Button(this, GAME.WIDTH / 2, 392, 'Try again', {
+      this.primaryBtn = new Button(this, 0, 0, 'Try again', {
         primary: true,
         onClick: () => this.retry(),
       });
-      new Button(this, GAME.WIDTH / 2, 452, 'Level select', { onClick: () => this.toSelect() });
+      this.secondaryBtn = new Button(this, 0, 0, 'Level select', {
+        onClick: () => this.toSelect(),
+      });
     } else {
-      new Button(this, GAME.WIDTH / 2, 392, 'Back to level select', {
+      this.primaryBtn = new Button(this, 0, 0, 'Back to level select', {
         primary: true,
         onClick: () => this.toSelect(),
       });
-      new Button(this, GAME.WIDTH / 2, 452, 'Retry this level', { onClick: () => this.retry() });
+      this.secondaryBtn = new Button(this, 0, 0, 'Retry this level', {
+        onClick: () => this.retry(),
+      });
     }
 
     const footerHint =
@@ -110,14 +127,22 @@ export class ResultScene extends Phaser.Scene {
           ? 'ENTER / R  try again      ESC  level select'
           : 'ENTER / ESC  level select      R  retry';
 
-    this.add
-      .text(GAME.WIDTH / 2, GAME.HEIGHT - 26, footerHint, {
+    this.footerText = this.add
+      .text(0, 0, footerHint, {
         fontFamily: GAME.MONO,
         fontSize: '12px',
         color: '#c9d6e8',
+        align: 'center',
       })
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
+
+    this.layout(this.scale.width, this.scale.height);
+    const onResize = (gameSize: Phaser.Structs.Size): void => {
+      this.layout(gameSize.width, gameSize.height);
+    };
+    this.scale.on('resize', onResize);
+    this.events.once('shutdown', () => this.scale.off('resize', onResize));
 
     this.input.keyboard?.on('keydown-ENTER', () => {
       if (complete && next) this.startNext(next.id);
@@ -126,6 +151,41 @@ export class ResultScene extends Phaser.Scene {
     });
     this.input.keyboard?.on('keydown-ESC', () => this.toSelect());
     this.input.keyboard?.on('keydown-R', () => this.retry());
+  }
+
+  private layout(w: number, h: number): void {
+    const cx = w / 2;
+    const compact = h < 450 || w < 480;
+
+    this.backdrop.setSize(w, h);
+    const titleY = Math.round(Math.min(118, h * 0.18));
+    this.titleText
+      .setPosition(cx, titleY)
+      .setFontSize(compact ? 34 : 54)
+      .setWordWrapWidth(Math.max(240, w - 32));
+    this.levelText
+      .setPosition(cx, titleY + (compact ? 42 : 54))
+      .setFontSize(compact ? 17 : 20);
+
+    const statsY = Math.round(Math.max(titleY + (compact ? 72 : 96), h * 0.38));
+    this.statsText.setPosition(cx, statsY).setFontSize(compact ? 14 : 17);
+
+    if (this.bestText) {
+      this.bestText
+        .setPosition(cx, statsY + (compact ? 68 : 82))
+        .setFontSize(compact ? 11 : 13)
+        .setWordWrapWidth(Math.max(220, w - 32));
+    }
+
+    const btnY = Math.round(Math.max(statsY + (this.bestText ? 98 : 74), h * 0.7));
+    const step = compact ? 54 : 60;
+    this.primaryBtn.setPosition(cx, btnY);
+    this.secondaryBtn.setPosition(cx, btnY + step);
+
+    this.footerText
+      .setPosition(cx, Math.max(btnY + step + 42, h - 22))
+      .setFontSize(compact ? 11 : 12)
+      .setWordWrapWidth(Math.max(220, w - 32));
   }
 
   private startNext(levelId: string): void {

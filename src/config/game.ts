@@ -1,9 +1,11 @@
 /** Global game configuration. Change these and the whole game follows. */
 
 export const GAME = {
-  /** Internal render resolution. The canvas is scaled to fit the window. */
+  /** Reference design resolution. */
   WIDTH: 960,
   HEIGHT: 540,
+  /** Minimum horizontal world pixels visible in portrait mode (~15 tiles). */
+  MIN_WORLD_WIDTH: 480,
   /** Size of one tile, in pixels. */
   TILE_SIZE: 32,
   /** Physics steps per second. */
@@ -11,6 +13,17 @@ export const GAME = {
   FONT: '"Trebuchet MS", system-ui, sans-serif',
   MONO: 'ui-monospace, "Cascadia Mono", Menlo, monospace',
 } as const;
+
+/** Compute responsive gameplay camera zoom for landscape or portrait viewports. */
+export function computeGameZoom(width: number, height: number): number {
+  const w = Math.max(1, width);
+  const h = Math.max(1, height);
+  if (h > w) {
+    const raw = Math.min(w / GAME.MIN_WORLD_WIDTH, h / GAME.HEIGHT);
+    return Math.min(2.2, Math.max(0.65, raw));
+  }
+  return Math.min(2.5, Math.max(0.55, h / GAME.HEIGHT));
+}
 
 /** Draw order. Higher numbers render on top. */
 export const DEPTH = {

@@ -1,12 +1,20 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { Button } from '@/ui/Button';
+import { isTapBombEnabled, isTouchDevice, setTapBombEnabled } from '@/ui/TouchControls';
 import { gameState } from '@/systems/GameState';
 import { input } from '@/systems/InputManager';
 
 /** Pause overlay. Runs above the frozen game scene. */
 export class PauseScene extends Phaser.Scene {
   private levelId = '1-1';
+  private backdrop!: Phaser.GameObjects.Rectangle;
+  private heading!: Phaser.GameObjects.Text;
+  private resumeBtn!: Button;
+  private restartBtn!: Button;
+  private quitBtn!: Button;
+  private tapBombToggle?: Phaser.GameObjects.Text;
+  private hintText!: Phaser.GameObjects.Text;
 
   constructor() {
     super(SCENES.PAUSE);
@@ -17,16 +25,15 @@ export class PauseScene extends Phaser.Scene {
     input.clearTransient();
 
     // Leave the 44px top HUD bar uncovered so its voice/pause controls stay clickable.
-    const hudHeight = 44;
-    this.add
-      .rectangle(0, hudHeight, GAME.WIDTH, GAME.HEIGHT - hudHeight, 0x05080d, 0.72)
+    this.backdrop = this.add
+      .rectangle(0, 44, this.scale.width, Math.max(100, this.scale.height - 44), 0x05080d, 0.72)
       .setOrigin(0)
       .setScrollFactor(0)
       .setDepth(DEPTH.overlay - 1)
       .setInteractive();
 
-    this.add
-      .text(GAME.WIDTH / 2, 132, 'PAUSED', {
+    this.heading = this.add
+      .text(0, 0, 'PAUSED', {
         fontFamily: GAME.FONT,
         fontSize: '52px',
         fontStyle: 'bold',
@@ -37,26 +44,86 @@ export class PauseScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
 
-    new Button(this, GAME.WIDTH / 2, 232, 'Resume', {
+    this.resumeBtn = new Button(this, 0, 0, 'Resume', {
       primary: true,
       onClick: () => this.resume(),
     });
-    new Button(this, GAME.WIDTH / 2, 292, 'Restart level', { onClick: () => this.restart() });
-    new Button(this, GAME.WIDTH / 2, 352, 'Quit to level select', { onClick: () => this.quit() });
+    this.restartBtn = new Button(this, 0, 0, 'Restart level', { onClick: () => this.restart() });
+    this.quitBtn = new Button(this, 0, 0, 'Quit to level select', { onClick: () => this.quit() });
 
-    this.add
-      .text(GAME.WIDTH / 2, 424, 'ESC / P  resume      R  restart      Q  quit', {
+    if (isTouchDevice()) {
+      this.tapBombToggle = this.add
+        .text(0, 0, '', {
+          fontFamily: GAME.MONO,
+          fontSize: '12px',
+          padding: { x: 10, y: 6 },
+        })
+        .setOrigin(0.5)
+        .setDepth(DEPTH.overlay)
+        .setInteractive({ useHandCursor: true })
+        .on('pointerdown', () => {
+          setTapBombEnabled(!isTapBombEnabled());
+          this.refreshTapBombToggle();
+        });
+      this.refreshTapBombToggle();
+    }
+
+    this.hintText = this.add
+      .text(0, 0, 'ESC / P  resume      R  restart      Q  quit', {
         fontFamily: GAME.MONO,
         fontSize: '13px',
         color: '#c9d6e8',
+        align: 'center',
       })
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
+
+    this.layout(this.scale.width, this.scale.height);
+    const onResize = (gameSize: Phaser.Structs.Size): void => {
+      this.layout(gameSize.width, gameSize.height);
+    };
+    this.scale.on('resize', onResize);
+    this.events.once('shutdown', () => this.scale.off('resize', onResize));
 
     this.input.keyboard?.on('keydown-ESC', () => this.resume());
     this.input.keyboard?.on('keydown-P', () => this.resume());
     this.input.keyboard?.on('keydown-R', () => this.restart());
     this.input.keyboard?.on('keydown-Q', () => this.quit());
+  }
+
+  private layout(w: number, h: number): void {
+    const cx = w / 2;
+    const compact = h < 440 || w < 480;
+
+    this.backdrop.setPosition(0, 44).setSize(w, Math.max(100, h - 44));
+    this.heading
+      .setPosition(cx, Math.max(92, Math.round(h * 0.22)))
+      .setFontSize(compact ? 38 : 52);
+
+    const firstY = Math.max(150, Math.round(h * 0.4));
+    const step = compact ? 54 : 60;
+    this.resumeBtn.setPosition(cx, firstY);
+    this.restartBtn.setPosition(cx, firstY + step);
+    this.quitBtn.setPosition(cx, firstY + step * 2);
+
+    if (this.tapBombToggle) {
+      this.tapBombToggle.setPosition(cx, firstY + step * 2 + (compact ? 42 : 48));
+    }
+
+    const hintOffset = this.tapBombToggle ? (compact ? 74 : 84) : 54;
+    this.hintText
+      .setPosition(cx, Math.max(firstY + step * 2 + hintOffset, h - 24))
+      .setFontSize(compact ? 11 : 13)
+      .setWordWrapWidth(Math.max(220, w - 32));
+  }
+
+  private refreshTapBombToggle(): void {
+    if (!this.tapBombToggle) return;
+    const on = isTapBombEnabled();
+    this.tapBombToggle
+      .setText(`Tap anywhere to bomb: ${on ? 'ON' : 'OFF'}`)
+      .setColor(on ? '#7ef2d0' : '#ffb4b4')
+      .setBackgroundColor(on ? '#123c2f' : '#331b22');
   }
 
   private resume(): void {

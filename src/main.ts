@@ -17,14 +17,14 @@ import { ResultScene } from '@/scenes/ResultScene';
 const config: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
   parent: 'game',
-  width: GAME.WIDTH,
-  height: GAME.HEIGHT,
   backgroundColor: '#0d1117',
   pixelArt: true,
   roundPixels: true,
   scale: {
-    mode: Phaser.Scale.FIT,
-    autoCenter: Phaser.Scale.CENTER_BOTH,
+    mode: Phaser.Scale.RESIZE,
+    autoCenter: Phaser.Scale.NO_CENTER,
+    width: '100%',
+    height: '100%',
   },
   physics: {
     default: 'arcade',

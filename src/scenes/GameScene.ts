@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { DEPTH, GAME, SCENES } from '@/config/game';
+import { DEPTH, GAME, computeGameZoom, SCENES } from '@/config/game';
 import { TUNING } from '@/config/physics';
 import { resolveTheme } from '@/config/theme';
 import { createBackground } from '@/core/background';
@@ -93,7 +93,9 @@ export class GameScene extends Phaser.Scene {
     this.physics.world.gravity.y = TUNING.gravity;
 
     const theme = resolveTheme(def.theme);
-    createBackground(this, theme, (def.map[0]?.length ?? 0) * GAME.TILE_SIZE);
+    createBackground(this, theme, (def.map[0]?.length ?? 0) * GAME.TILE_SIZE, {
+      baseHeight: GAME.HEIGHT,
+    });
 
     this.groups = {
       coins: this.physics.add.group({ allowGravity: false }),
@@ -134,7 +136,13 @@ export class GameScene extends Phaser.Scene {
 
     this.bindKeys();
 
+    const onResize = (gameSize: Phaser.Structs.Size): void => {
+      this.updateCameraViewport(gameSize.width, gameSize.height);
+    };
+    this.scale.on('resize', onResize);
+
     this.events.once('shutdown', () => {
+      this.scale.off('resize', onResize);
       this.scene.stop(SCENES.HUD);
       this.tuning?.destroy();
       this.tuning = undefined;
@@ -160,10 +168,19 @@ export class GameScene extends Phaser.Scene {
 
   private setupCamera(): void {
     const cam = this.cameras.main;
-    cam.setBounds(0, 0, this.level.widthPx, Math.max(this.level.heightPx, GAME.HEIGHT));
+    this.updateCameraViewport(this.scale.width, this.scale.height);
     cam.startFollow(this.player, true, 0.14, 0.14);
-    cam.setDeadzone(150, 90);
     cam.fadeIn(220, 0, 0, 0);
+  }
+
+  private updateCameraViewport(width: number, height: number): void {
+    const cam = this.cameras.main;
+    const zoom = computeGameZoom(width, height);
+    cam.setZoom(zoom);
+    const visibleW = Math.ceil(width / zoom);
+    const visibleH = Math.ceil(height / zoom);
+    cam.setBounds(0, 0, Math.max(this.level.widthPx, visibleW), Math.max(this.level.heightPx, visibleH));
+    cam.setDeadzone(Math.round(visibleW * 0.16), Math.round(visibleH * 0.16));
   }
 
   private setupCollisions(): void {

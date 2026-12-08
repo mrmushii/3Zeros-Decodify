@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { GAME, SCENES } from '@/config/game';
+import { DEPTH, GAME, SCENES } from '@/config/game';
 import { loadTuningOverrides } from '@/config/physics';
 import { resolveTheme } from '@/config/theme';
 import { registerAnimations } from '@/core/animations';
@@ -9,6 +9,7 @@ import { PLAYER_SPEC } from '@/content/player';
 import { save } from '@/systems/SaveManager';
 import { preloadAudio } from '@/audio/AudioManager';
 import { preloadEnemyArt, registerEnemyAnims } from '@/content/enemyArt';
+import { addFullscreenButton } from '@/ui/fullscreen';
 
 /**
  * Boot: build the generated art and restore tuning, then move on.
@@ -81,7 +82,17 @@ const TITLE_FOOTER_TEXT = 'Press R twice to reset saved progress';
 
 export class TitleScene extends Phaser.Scene {
   private resetArmed = false;
+  private hitArea!: Phaser.GameObjects.Rectangle;
+  private titleText!: Phaser.GameObjects.Text;
+  private subtitleText!: Phaser.GameObjects.Text;
+  private hero!: Phaser.GameObjects.Sprite;
+  private heroTween?: Phaser.Tweens.Tween;
+  private ctaText!: Phaser.GameObjects.Text;
+  private footerBg!: Phaser.GameObjects.Rectangle;
+  private footerLine!: Phaser.GameObjects.Rectangle;
+  private controlsText!: Phaser.GameObjects.Text;
   private footer!: Phaser.GameObjects.Text;
+  private fsButton!: Phaser.GameObjects.Text;
 
   constructor() {
     super(SCENES.TITLE);
@@ -89,12 +100,16 @@ export class TitleScene extends Phaser.Scene {
 
   create(): void {
     const theme = resolveTheme('meadow');
-    createBackground(this, theme, GAME.WIDTH);
+    createBackground(this, theme, GAME.WIDTH, { watchResize: true });
 
-    const centerX = GAME.WIDTH / 2;
+    this.hitArea = this.add
+      .rectangle(0, 0, this.scale.width, this.scale.height, 0x000000, 0)
+      .setOrigin(0)
+      .setInteractive({ useHandCursor: true })
+      .on('pointerdown', () => this.play());
 
-    this.add
-      .text(centerX, 146, 'DECODIFY', {
+    this.titleText = this.add
+      .text(0, 0, 'DECODIFY', {
         fontFamily: GAME.FONT,
         fontSize: '72px',
         fontStyle: 'bold',
@@ -105,8 +120,8 @@ export class TitleScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setShadow(0, 6, '#00000055', 12);
 
-    this.add
-      .text(centerX, 212, 'Lost Jungle Edition', {
+    this.subtitleText = this.add
+      .text(0, 0, 'Lost Jungle Edition', {
         fontFamily: GAME.FONT,
         fontSize: '18px',
         fontStyle: 'bold',
@@ -116,57 +131,107 @@ export class TitleScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
-    const hero = this.add.sprite(centerX, 298, PLAYER_SPEC.texture, 0).setScale(3);
-    hero.play('player-run');
-    this.tweens.add({
-      targets: hero,
-      y: 282,
-      duration: 420,
-      yoyo: true,
-      repeat: -1,
-      ease: 'Sine.easeInOut',
-    });
+    this.hero = this.add.sprite(0, 0, PLAYER_SPEC.texture, 0).setScale(3);
+    this.hero.play('player-run');
 
-    this.add
-      .text(centerX, 384, 'Press ENTER or tap to play', {
+    this.ctaText = this.add
+      .text(0, 0, 'Press ENTER or tap to play', {
         fontFamily: GAME.FONT,
         fontSize: '24px',
         fontStyle: 'bold',
         color: '#ffd166',
         stroke: '#1b2430',
         strokeThickness: 6,
+        align: 'center',
       })
       .setOrigin(0.5)
       .setShadow(0, 3, '#00000066', 6);
 
-    this.add.rectangle(0, GAME.HEIGHT - 84, GAME.WIDTH, 84, 0x0b1220, 0.82).setOrigin(0);
-    this.add.rectangle(0, GAME.HEIGHT - 84, GAME.WIDTH, 1, 0x2d3d56, 0.9).setOrigin(0);
+    this.footerBg = this.add.rectangle(0, 0, 100, 84, 0x0b1220, 0.82).setOrigin(0);
+    this.footerLine = this.add.rectangle(0, 0, 100, 1, 0x2d3d56, 0.9).setOrigin(0);
 
-    this.add
+    this.controlsText = this.add
       .text(
-        centerX,
-        GAME.HEIGHT - 56,
+        0,
+        0,
         'A/D move  ·  Space jump  ·  X bomb  ·  M sound  ·  V voice  ·  Esc pause  ·  ~ tuning',
         {
           fontFamily: GAME.MONO,
           fontSize: '12px',
           color: '#e6f0ff',
+          align: 'center',
         },
       )
       .setOrigin(0.5);
 
     this.footer = this.add
-      .text(centerX, GAME.HEIGHT - 24, TITLE_FOOTER_TEXT, {
+      .text(0, 0, TITLE_FOOTER_TEXT, {
         fontFamily: GAME.MONO,
         fontSize: '12px',
         color: '#b9c9dd',
+        align: 'center',
       })
       .setOrigin(0.5);
 
+    this.fsButton = addFullscreenButton(this, DEPTH.hud, this.scale.width - 24, 24);
+
+    this.layout(this.scale.width, this.scale.height);
+
+    const onResize = (gameSize: Phaser.Structs.Size): void => {
+      this.layout(gameSize.width, gameSize.height);
+    };
+    this.scale.on('resize', onResize);
+    this.events.once('shutdown', () => this.scale.off('resize', onResize));
+
     this.input.keyboard?.on('keydown-ENTER', () => this.play());
     this.input.keyboard?.on('keydown-SPACE', () => this.play());
-    this.input.once('pointerdown', () => this.play());
     this.input.keyboard?.on('keydown-R', () => this.resetProgress());
+  }
+
+  private layout(w: number, h: number): void {
+    const cx = w / 2;
+    const compact = w < 640 || h < 440;
+    const footerH = compact ? 92 : 84;
+
+    this.hitArea.setSize(w, h);
+    this.fsButton.setPosition(w - 24, 24);
+
+    const titleSize = Phaser.Math.Clamp(Math.round(w * 0.11), 38, 72);
+    const titleY = Math.round(Math.min(146, h * 0.24));
+    this.titleText.setPosition(cx, titleY).setFontSize(titleSize);
+
+    this.subtitleText
+      .setPosition(cx, titleY + (compact ? 46 : 66))
+      .setFontSize(compact ? 15 : 18);
+
+    const heroY = Math.round(h * 0.52);
+    this.heroTween?.stop();
+    this.hero.setPosition(cx, heroY).setScale(compact ? 2.4 : 3);
+    this.heroTween = this.tweens.add({
+      targets: this.hero,
+      y: heroY - 16,
+      duration: 420,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut',
+    });
+
+    this.ctaText
+      .setPosition(cx, Math.round(Math.min(h - footerH - 36, h * 0.7)))
+      .setFontSize(compact ? 18 : 24)
+      .setWordWrapWidth(Math.max(220, w - 36));
+
+    this.footerBg.setPosition(0, h - footerH).setSize(w, footerH);
+    this.footerLine.setPosition(0, h - footerH).setSize(w, 1);
+
+    this.controlsText
+      .setPosition(cx, h - footerH + 28)
+      .setFontSize(compact ? 11 : 12)
+      .setWordWrapWidth(Math.max(220, w - 24));
+    this.footer
+      .setPosition(cx, h - 20)
+      .setFontSize(compact ? 11 : 12)
+      .setWordWrapWidth(Math.max(220, w - 24));
   }
 
   private play(): void {
