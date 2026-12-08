@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { Button } from '@/ui/Button';
+import { SoundControl } from '@/ui/SoundControl';
 import { isTapBombEnabled, isTouchDevice, setTapBombEnabled } from '@/ui/TouchControls';
 import { gameState } from '@/systems/GameState';
 import { input } from '@/systems/InputManager';
@@ -13,6 +14,7 @@ export class PauseScene extends Phaser.Scene {
   private resumeBtn!: Button;
   private restartBtn!: Button;
   private quitBtn!: Button;
+  private soundControl!: SoundControl;
   private tapBombToggle?: Phaser.GameObjects.Text;
   private hintText!: Phaser.GameObjects.Text;
 
@@ -50,6 +52,7 @@ export class PauseScene extends Phaser.Scene {
     });
     this.restartBtn = new Button(this, 0, 0, 'Restart level', { onClick: () => this.restart() });
     this.quitBtn = new Button(this, 0, 0, 'Quit to level select', { onClick: () => this.quit() });
+    this.soundControl = new SoundControl(this, 0, 0);
 
     if (isTouchDevice()) {
       this.tapBombToggle = this.add
@@ -69,7 +72,7 @@ export class PauseScene extends Phaser.Scene {
     }
 
     this.hintText = this.add
-      .text(0, 0, 'ESC / P  resume      R  restart      Q  quit', {
+      .text(0, 0, 'ESC / P resume  ·  R restart  ·  Q quit', {
         fontFamily: GAME.MONO,
         fontSize: '13px',
         color: '#c9d6e8',
@@ -100,19 +103,22 @@ export class PauseScene extends Phaser.Scene {
       .setPosition(cx, Math.max(92, Math.round(h * 0.22)))
       .setFontSize(compact ? 38 : 52);
 
-    const firstY = Math.max(150, Math.round(h * 0.4));
-    const step = compact ? 54 : 60;
+    const firstY = Math.max(132, Math.round(h * 0.34));
+    const step = compact ? 52 : 58;
     this.resumeBtn.setPosition(cx, firstY);
     this.restartBtn.setPosition(cx, firstY + step);
     this.quitBtn.setPosition(cx, firstY + step * 2);
 
+    const soundY = firstY + step * 2 + (compact ? 42 : 48);
+    this.soundControl.setPosition(cx, soundY);
+
     if (this.tapBombToggle) {
-      this.tapBombToggle.setPosition(cx, firstY + step * 2 + (compact ? 42 : 48));
+      this.tapBombToggle.setPosition(cx, soundY + (compact ? 36 : 40));
     }
 
-    const hintOffset = this.tapBombToggle ? (compact ? 74 : 84) : 54;
+    const hintOffset = this.tapBombToggle ? (compact ? 70 : 76) : (compact ? 34 : 40);
     this.hintText
-      .setPosition(cx, Math.max(firstY + step * 2 + hintOffset, h - 24))
+      .setPosition(cx, Math.max(soundY + hintOffset, h - 22))
       .setFontSize(compact ? 11 : 13)
       .setWordWrapWidth(Math.max(220, w - 32));
   }

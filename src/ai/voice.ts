@@ -1,4 +1,4 @@
-import { isMuted } from '@/audio/mute';
+import { getVolume, isMuted } from '@/audio/mute';
 import { bus as globalBus, type EventBus } from '@/core/EventBus';
 import type { GameEvents } from '@/types';
 
@@ -474,7 +474,10 @@ function groqSpeech(isMutedFn: () => boolean): ((text: string) => Promise<boolea
       playing?.stop();
       const source = ctx.createBufferSource();
       source.buffer = buffer;
-      source.connect(ctx.destination);
+      const gain = ctx.createGain();
+      gain.gain.value = getVolume();
+      source.connect(gain);
+      gain.connect(ctx.destination);
       source.start();
       playing = source;
       return true;

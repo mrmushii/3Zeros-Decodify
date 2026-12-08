@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { SCENES } from '@/config/game';
 import { bus } from '@/core/EventBus';
 import { AUDIO, musicForLevel } from './manifest';
-import { isMuted, setMuted } from './mute';
+import { getVolume, isMuted, setMuted, setVolume } from './mute';
 
 const THROTTLE_MS = 60;
 
@@ -18,9 +18,14 @@ class AudioManager {
     return isMuted();
   }
 
+  get volume(): number {
+    return getVolume();
+  }
+
   start(game: Phaser.Game): void {
     this.game = game;
     game.sound.mute = isMuted();
+    game.sound.volume = getVolume();
     bus.emit('audio:muted', { muted: isMuted() });
 
     bus.on('sfx', ({ key }) => this.playSfx(key));
@@ -68,9 +73,25 @@ class AudioManager {
     this.music.play(); // Phaser queues this until the browser unlocks audio.
   }
 
+  setVolume(value: number): void {
+    setVolume(value);
+    const vol = getVolume();
+    const shouldMute = vol <= 0;
+    if (shouldMute !== isMuted()) setMuted(shouldMute);
+    if (this.game) {
+      this.game.sound.volume = vol;
+      this.game.sound.mute = isMuted();
+    }
+    bus.emit('audio:muted', { muted: isMuted() });
+  }
+
   toggleMute(): void {
     const next = !isMuted();
     setMuted(next);
+    if (!next && getVolume() <= 0) {
+      setVolume(0.5);
+      if (this.game) this.game.sound.volume = 0.5;
+    }
     if (this.game) this.game.sound.mute = next;
     bus.emit('audio:muted', { muted: next });
     bus.emit('toast', { text: next ? 'Sound off (M)' : 'Sound on (M)' });

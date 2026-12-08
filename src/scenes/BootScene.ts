@@ -10,6 +10,7 @@ import { save } from '@/systems/SaveManager';
 import { preloadAudio } from '@/audio/AudioManager';
 import { preloadEnemyArt, registerEnemyAnims } from '@/content/enemyArt';
 import { addFullscreenButton } from '@/ui/fullscreen';
+import { SoundControl } from '@/ui/SoundControl';
 
 /**
  * Boot: build the generated art and restore tuning, then move on.
@@ -93,6 +94,7 @@ export class TitleScene extends Phaser.Scene {
   private controlsText!: Phaser.GameObjects.Text;
   private footer!: Phaser.GameObjects.Text;
   private fsButton!: Phaser.GameObjects.Text;
+  private soundControl!: SoundControl;
 
   constructor() {
     super(SCENES.TITLE);
@@ -174,6 +176,7 @@ export class TitleScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     this.fsButton = addFullscreenButton(this, DEPTH.hud, this.scale.width - 24, 24);
+    this.soundControl = new SoundControl(this, 102, 24, true);
 
     this.layout(this.scale.width, this.scale.height);
 
@@ -191,10 +194,11 @@ export class TitleScene extends Phaser.Scene {
   private layout(w: number, h: number): void {
     const cx = w / 2;
     const compact = w < 640 || h < 440;
-    const footerH = compact ? 92 : 84;
+    const narrow = w < 520;
 
     this.hitArea.setSize(w, h);
     this.fsButton.setPosition(w - 24, 24);
+    this.soundControl.setPosition(w < 420 ? 92 : 104, 24);
 
     const titleSize = Phaser.Math.Clamp(Math.round(w * 0.11), 38, 72);
     const titleY = Math.round(Math.min(146, h * 0.24));
@@ -204,7 +208,25 @@ export class TitleScene extends Phaser.Scene {
       .setPosition(cx, titleY + (compact ? 46 : 66))
       .setFontSize(compact ? 15 : 18);
 
-    const heroY = Math.round(h * 0.52);
+    this.controlsText
+      .setText(
+        narrow
+          ? 'Touch controls: Move, Jump & Bomb  ·  Tap anywhere to bomb'
+          : 'A/D move  ·  Space jump  ·  X bomb  ·  M sound  ·  V voice  ·  Esc pause  ·  ~ tuning',
+      )
+      .setFontSize(compact ? 11 : 12)
+      .setWordWrapWidth(Math.max(220, w - 24));
+    this.footer
+      .setFontSize(compact ? 11 : 12)
+      .setWordWrapWidth(Math.max(220, w - 24));
+
+    const footerH = Math.max(compact ? 84 : 80, Math.ceil(this.controlsText.height + this.footer.height + 28));
+    this.footerBg.setPosition(0, h - footerH).setSize(w, footerH);
+    this.footerLine.setPosition(0, h - footerH).setSize(w, 1);
+    this.controlsText.setPosition(cx, h - footerH + 12 + this.controlsText.height / 2);
+    this.footer.setPosition(cx, h - 10 - this.footer.height / 2);
+
+    const heroY = Math.round(h * 0.5);
     this.heroTween?.stop();
     this.hero.setPosition(cx, heroY).setScale(compact ? 2.4 : 3);
     this.heroTween = this.tweens.add({
@@ -217,21 +239,9 @@ export class TitleScene extends Phaser.Scene {
     });
 
     this.ctaText
-      .setPosition(cx, Math.round(Math.min(h - footerH - 36, h * 0.7)))
+      .setPosition(cx, Math.round(Math.min(h - footerH - 30, h * 0.69)))
       .setFontSize(compact ? 18 : 24)
       .setWordWrapWidth(Math.max(220, w - 36));
-
-    this.footerBg.setPosition(0, h - footerH).setSize(w, footerH);
-    this.footerLine.setPosition(0, h - footerH).setSize(w, 1);
-
-    this.controlsText
-      .setPosition(cx, h - footerH + 28)
-      .setFontSize(compact ? 11 : 12)
-      .setWordWrapWidth(Math.max(220, w - 24));
-    this.footer
-      .setPosition(cx, h - 20)
-      .setFontSize(compact ? 11 : 12)
-      .setWordWrapWidth(Math.max(220, w - 24));
   }
 
   private play(): void {
