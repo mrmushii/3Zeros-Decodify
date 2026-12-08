@@ -204,14 +204,17 @@ export class LevelSelectScene extends Phaser.Scene {
       .setScrollFactor(0)
       .setDepth(DEPTH.hud - 1);
 
+    const narrow = w < 560;
     const tip1 = this.add
       .text(
         cx,
-        h - footerH + 24,
-        'In a level:  A D move  ·  Space jump  ·  X bomb  ·  R restart  ·  Esc pause  ·  M sound  ·  V voice',
+        0,
+        narrow
+          ? 'Tap a level to play  ·  Swipe to scroll'
+          : 'In a level:  A D move  ·  Space jump  ·  X bomb  ·  R restart  ·  Esc pause  ·  M sound  ·  V voice',
         {
           fontFamily: GAME.MONO,
-          fontSize: compact ? '10px' : '12px',
+          fontSize: compact ? '11px' : '12px',
           color: '#ffe9a8',
           align: 'center',
           wordWrap: { width: Math.max(220, w - 24) },
@@ -224,11 +227,13 @@ export class LevelSelectScene extends Phaser.Scene {
     const tip2 = this.add
       .text(
         cx,
-        h - 20,
-        '← →  select        ENTER  play        1-9  quick play        U  unlock all        ESC  back',
+        0,
+        narrow
+          ? 'Use Unlock All above to test any stage'
+          : '← →  select  ·  ENTER  play  ·  1-9  quick play  ·  U  unlock all  ·  ESC  back',
         {
           fontFamily: GAME.MONO,
-          fontSize: compact ? '10px' : '13px',
+          fontSize: compact ? '11px' : '13px',
           color: '#e6f0ff',
           align: 'center',
           wordWrap: { width: Math.max(220, w - 24) },
@@ -238,9 +243,15 @@ export class LevelSelectScene extends Phaser.Scene {
       .setScrollFactor(0)
       .setDepth(DEPTH.hud);
 
+    const dynamicFooterH = Math.max(footerH, Math.ceil(tip1.height + tip2.height + 24));
+    footerBg.setPosition(0, h - dynamicFooterH).setSize(w, dynamicFooterH);
+    footerLine.setPosition(0, h - dynamicFooterH).setSize(w, 1);
+    tip1.setPosition(cx, h - dynamicFooterH + 10 + tip1.height / 2);
+    tip2.setPosition(cx, h - 10 - tip2.height / 2);
+
     this.contentObjects.push(footerBg, footerLine, tip1, tip2);
 
-    const totalH = cursorY + footerH;
+    const totalH = cursorY + dynamicFooterH;
     this.maxScrollY = Math.max(0, totalH - h);
     this.scrollY = Phaser.Math.Clamp(this.scrollY, 0, this.maxScrollY);
     this.cameras.main.setBounds(0, 0, w, Math.max(h, totalH));
@@ -269,30 +280,32 @@ export class LevelSelectScene extends Phaser.Scene {
       })
       .setOrigin(0.5, 0);
 
+    const compactCard = width < 180;
     const name = this.add
-      .text(0, -22, level.name, {
+      .text(0, compactCard ? -20 : -22, level.name, {
         fontFamily: GAME.FONT,
-        fontSize: '22px',
+        fontSize: compactCard ? '16px' : '22px',
         color: unlocked ? '#ffffff' : '#7d8ea6',
         align: 'center',
-        wordWrap: { width: width - 30 },
+        wordWrap: { width: width - 18 },
       })
       .setOrigin(0.5);
 
     const best = save.bestFor(level.id);
     const stats = this.add
-      .text(0, 34, best ? `best ${best.coins} · ${best.score} pts` : 'not played yet', {
+      .text(0, compactCard ? 24 : 34, best ? `best ${best.coins} · ${best.score} pts` : 'not played yet', {
         fontFamily: GAME.MONO,
-        fontSize: '12px',
+        fontSize: compactCard ? '10px' : '12px',
         color: '#b9c9dd',
         align: 'center',
+        wordWrap: { width: width - 16 },
       })
       .setOrigin(0.5);
 
     const badge = this.add
-      .text(0, height / 2 - 26, unlocked ? 'PLAY' : 'LOCKED', {
+      .text(0, height / 2 - (compactCard ? 20 : 26), unlocked ? 'PLAY' : 'LOCKED', {
         fontFamily: GAME.FONT,
-        fontSize: '14px',
+        fontSize: compactCard ? '12px' : '14px',
         fontStyle: 'bold',
         color: unlocked ? '#7ef2d0' : '#c98a8a',
       })

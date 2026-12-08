@@ -59,11 +59,11 @@ export class ResultScene extends Phaser.Scene {
 
     const lines = complete
       ? [
-          `Crystals collected   ${data.coins}`,
-          `Score                ${data.score}`,
-          `Lives remaining      ${data.lives}`,
+          `Crystals: ${data.coins}`,
+          `Score: ${data.score}`,
+          `Lives: ${data.lives}`,
         ]
-      : [`Crystals collected   ${data.coins}`, `Score                ${data.score}`];
+      : [`Crystals: ${data.coins}`, `Score: ${data.score}`];
 
     this.statsText = this.add
       .text(0, 0, lines.join('\n'), {
@@ -122,10 +122,10 @@ export class ResultScene extends Phaser.Scene {
 
     const footerHint =
       complete && next
-        ? 'ENTER  next      R  retry      ESC  level select'
+        ? 'ENTER next  ·  R retry  ·  ESC level select'
         : !complete
-          ? 'ENTER / R  try again      ESC  level select'
-          : 'ENTER / ESC  level select      R  retry';
+          ? 'ENTER / R try again  ·  ESC level select'
+          : 'ENTER / ESC level select  ·  R retry';
 
     this.footerText = this.add
       .text(0, 0, footerHint, {

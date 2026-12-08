@@ -254,14 +254,18 @@ export class HudScene extends Phaser.Scene {
 
     this.coinIcon.setPosition(tight ? 16 : 22, HUD_CENTER_Y);
     this.coinsText.setPosition(tight ? 30 : 38, HUD_CENTER_Y);
+    const scoreX = Math.max(tight ? 60 : 96, this.coinsText.x + this.coinsText.width + (tight ? 10 : 18));
     this.scoreText
-      .setPosition(tight ? 68 : 96, HUD_CENTER_Y)
+      .setPosition(scoreX, HUD_CENTER_Y)
       .setFontSize(tight ? 11 : 13);
 
-    const invBase = tight ? 142 : compact ? 168 : 208;
+    const invBase = Math.max(
+      tight ? 132 : compact ? 168 : 208,
+      this.scoreText.x + this.scoreText.width + (tight ? 14 : 20),
+    );
     this.keyIcon.setPosition(invBase, HUD_CENTER_Y);
-    this.bombIcon.setPosition(invBase + (tight ? 24 : 32), HUD_CENTER_Y);
-    this.bombHint.setPosition(invBase + (tight ? 38 : 48), HUD_CENTER_Y).setVisible(!tight);
+    this.bombIcon.setPosition(invBase + (tight ? 22 : 32), HUD_CENTER_Y);
+    this.bombHint.setPosition(invBase + (tight ? 36 : 48), HUD_CENTER_Y).setVisible(!tight);
 
     this.levelTitle.setPosition(w / 2, HUD_CENTER_Y).setVisible(w >= 720);
 
@@ -277,7 +281,7 @@ export class HudScene extends Phaser.Scene {
     }
 
     const wrapW = Math.max(220, w - 32);
-    this.mossyText.setPosition(w / 2, w < 520 ? HUD_HEIGHT + 34 : HUD_HEIGHT + 4).setWordWrapWidth(wrapW);
+    this.mossyText.setPosition(w / 2, w < 520 ? HUD_HEIGHT + 38 : HUD_HEIGHT + 4).setWordWrapWidth(wrapW);
     this.toast.setX(w / 2).setWordWrapWidth(wrapW);
 
     const barScale = Math.min(1, (w - 40) / 326);
@@ -384,7 +388,7 @@ export class HudScene extends Phaser.Scene {
       const y = this.mossyVisible
         ? Math.ceil(this.mossyText.y + this.mossyText.height + 4)
         : this.scale.width < 520
-          ? HUD_HEIGHT + 34
+          ? HUD_HEIGHT + 38
           : HUD_HEIGHT + 4;
       this.toast.setOrigin(0.5, 0).setY(y);
     } else {
