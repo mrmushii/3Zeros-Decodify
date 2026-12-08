@@ -7,6 +7,7 @@ import { Goal } from '@/entities/Goal';
 import { Key } from '@/entities/Key';
 import { MovingPlatform } from '@/entities/MovingPlatform';
 import { Npc } from '@/entities/Npc';
+import { arenaBounds, Boss } from '@/entities/enemies/Boss';
 import { Walker } from '@/entities/enemies/Walker';
 
 /**
@@ -55,6 +56,15 @@ registerEntity('npc.keeper', (scene, spec) => {
 registerEntity('key', (scene, spec) => new Key(scene, spec.x, spec.y));
 // `y` is the gate's BOTTOM tile; it is 3 tiles tall.
 registerEntity('gate', (scene, spec) => new Gate(scene, spec.x, spec.y));
+// `minX` / `maxX` are the arena's tile columns. Only bomb blasts hurt it.
+registerEntity('enemy.boss', (scene, spec) => {
+  return new Boss(
+    scene,
+    spec.x,
+    spec.y,
+    arenaBounds(Number(spec.minX ?? 0), Number(spec.maxX ?? 0)),
+  );
+});
 registerEntity('bomb.pickup', (scene, spec) => new BombPickup(scene, spec.x, spec.y));
 registerEntity('wall.cracked', (scene, spec) => new CrackedWall(scene, spec.x, spec.y));
 

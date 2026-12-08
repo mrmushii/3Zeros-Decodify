@@ -20,6 +20,9 @@ export class HudScene extends Phaser.Scene {
   private toast!: Phaser.GameObjects.Text;
   private mossyText!: Phaser.GameObjects.Text;
   private mossyBadge!: Phaser.GameObjects.Text;
+  private bossBar!: Phaser.GameObjects.Container;
+  private bossFill!: Phaser.GameObjects.Rectangle;
+  private bossLabel!: Phaser.GameObjects.Text;
   private keyIcon!: Phaser.GameObjects.Image;
   private bombIcon!: Phaser.GameObjects.Image;
   private bombHint!: Phaser.GameObjects.Text;
@@ -93,6 +96,19 @@ export class HudScene extends Phaser.Scene {
       .setDepth(DEPTH.hud)
       .setAlpha(0);
 
+    const barW = 320;
+    this.bossLabel = this.add
+      .text(0, -16, '', { fontFamily: GAME.FONT, fontSize: '13px', color: '#ffd9d0' })
+      .setOrigin(0.5, 1);
+    const bossBack = this.add
+      .rectangle(0, 0, barW + 6, 16, 0x1a0f0f, 0.9)
+      .setStrokeStyle(2, 0xffffff, 0.5);
+    this.bossFill = this.add.rectangle(-barW / 2, 0, barW, 10, 0xff5a4a).setOrigin(0, 0.5);
+    this.bossBar = this.add
+      .container(GAME.WIDTH / 2, GAME.HEIGHT - 26, [bossBack, this.bossFill, this.bossLabel])
+      .setDepth(DEPTH.hud)
+      .setVisible(false);
+
     this.keyIcon = this.add.image(262, 27, TEX.key).setScrollFactor(0).setDepth(DEPTH.hud);
     this.bombIcon = this.add.image(300, 27, TEX.bomb).setScrollFactor(0).setDepth(DEPTH.hud);
     this.bombHint = this.add
@@ -127,6 +143,7 @@ export class HudScene extends Phaser.Scene {
     this.unsubscribers.push(
       bus.on('mossy:line', ({ text }) => this.showMossy(text)),
       bus.on('inventory:changed', () => this.refreshInventory()),
+      bus.on('boss:hp', (boss) => this.showBoss(boss)),
       bus.on('mossy:status', () => this.refreshBadge()),
       bus.on('coins:changed', () => this.refreshStats()),
       bus.on('score:changed', () => this.refreshStats()),
@@ -172,6 +189,22 @@ export class HudScene extends Phaser.Scene {
       hold: 4200,
       yoyo: true,
     });
+  }
+
+  private showBoss({
+    name,
+    hp,
+    max,
+    active,
+  }: {
+    name: string;
+    hp: number;
+    max: number;
+    active: boolean;
+  }): void {
+    this.bossBar.setVisible(active);
+    this.bossLabel.setText(name);
+    this.tweens.add({ targets: this.bossFill, displayWidth: 320 * (hp / max), duration: 220 });
   }
 
   private refreshInventory(): void {

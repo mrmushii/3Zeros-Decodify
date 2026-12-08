@@ -20,7 +20,7 @@ import type { Spring } from '@/entities/Spring';
 import { getLevel, nextLevel } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
 import { input } from '@/systems/InputManager';
-import { BLAST_RADIUS, launchVelocity, pointInBlast, rectInBlast } from '@/systems/blast';
+import { BLAST_RADIUS, launchVelocity, rectInBlast } from '@/systems/blast';
 import { LevelManager } from '@/systems/LevelManager';
 import { save } from '@/systems/SaveManager';
 import { TuningPanel } from '@/ui/TuningPanel';
@@ -251,6 +251,12 @@ export class GameScene extends Phaser.Scene {
     const player = this.player;
     const stomping = player.body.velocity.y > 40 && player.body.bottom <= enemy.body.top + 18;
 
+    if (stomping && !enemy.stompable) {
+      // Landing on a boss is safe but does nothing: bounce off.
+      player.bounce();
+      return;
+    }
+
     if (stomping) {
       enemy.kill();
       player.bounce();
@@ -329,9 +335,9 @@ export class GameScene extends Phaser.Scene {
 
     for (const child of this.groups.enemies.getChildren()) {
       const enemy = child as Enemy;
-      if (enemy.alive && pointInBlast(x, y, enemy.x, enemy.y)) {
-        enemy.kill();
-        gameState.addScore(enemy.points);
+      const box = enemy.body;
+      if (enemy.alive && rectInBlast(x, y, box)) {
+        if (enemy.blast()) gameState.addScore(enemy.points);
       }
     }
 
@@ -474,7 +480,7 @@ export class GameScene extends Phaser.Scene {
 
   /* ------------------------------------------------------------ effects */
 
-  private burst(x: number, y: number, tint: number, quantity: number): void {
+  burst(x: number, y: number, tint: number, quantity: number): void {
     const emitter = this.add.particles(x, y, TEX.particle, {
       speed: { min: 60, max: 190 },
       angle: { min: 200, max: 340 },

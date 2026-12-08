@@ -82,6 +82,8 @@ export interface GameEvents {
   };
   'run:started': { levelId: string };
   'inventory:changed': { hasKey: boolean; bombs: number };
+  /** Boss health. `active: false` hides the bar. */
+  'boss:hp': { name: string; hp: number; max: number; active: boolean };
   'player:died': { levelId: string; cause: DeathCause; x: number; y: number };
   'crystal:collected': { collected: number; total: number };
   'mossy:line': { text: string; source: 'ai' | 'offline' };

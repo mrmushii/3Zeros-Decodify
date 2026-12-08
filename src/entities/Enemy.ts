@@ -16,6 +16,8 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   points = 100;
   /** How fast the enemy patrols, px/s. */
   speed = 60;
+  /** Can the player defeat it by landing on it? Bosses say no. */
+  stompable = true;
 
   constructor(scene: Phaser.Scene, x: number, y: number, texture: string, frame = 0) {
     super(scene, x, y, texture, frame);
@@ -31,6 +33,15 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   }
 
   protected abstract tick(time: number, delta: number): void;
+
+  /**
+   * A bomb blast reached this enemy. Returns true if it died (the scene then
+   * awards the points). Override for enemies that take several hits.
+   */
+  blast(): boolean {
+    this.kill();
+    return true;
+  }
 
   /** Stomped: flatten, fade, then remove. */
   kill(): void {

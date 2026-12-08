@@ -7,6 +7,7 @@ import { bus } from '@/core/EventBus';
  * retry) should not wipe the run.
  */
 const MAX_BOMBS = 1;
+const STARTING_LIVES = 3;
 
 class GameState {
   lives = 3;
@@ -30,6 +31,12 @@ class GameState {
 
   /** Entering a new level keeps lives/score, resets per-level counters. */
   startLevel(levelId: string): void {
+    // A fresh level tops lives back up to 3 (never takes extra hearts away).
+    // Restarting the same level after a death does not refill.
+    if (levelId !== this.currentLevelId && this.lives < STARTING_LIVES) {
+      this.lives = STARTING_LIVES;
+      bus.emit('lives:changed', { lives: this.lives });
+    }
     this.currentLevelId = levelId;
     this.levelCoins = 0;
     this.hasKey = false;
