@@ -42,11 +42,31 @@ AI_API_KEY=your-key
 VITE_AI_MODEL=your-model-name
 ```
 
-The key is added by the Vite dev proxy (`vite.config.ts`) on the server side, so it never reaches the browser or `src/`. `npm run check` fails if a key ends up in `src/`, in a `VITE_` variable or in `dist/`. Run with `npm run dev`; the AI route needs the dev proxy.
+The key is added on the server by one guarded proxy (`api/_lib/llmProxy.ts`), used by both the dev server (`npm run dev`) and the Vercel function (`api/llm/[...path].ts`). It never reaches the browser or `src/`. The proxy forwards only three routes (models, chat, speech), forces the model, caps the reply size and drops every other field. `npm run check` fails if a key ends up in `src/`, `api/`, a `VITE_` variable or `dist/`.
+
+**Why lines differ every time:** each request carries the level, death count and cause, crystals and time, plus the last eight lines Mossy said with "do not repeat these". Each request returns three lines into a small pool per situation and level, and each line is used once.
+
+### Deploying to Vercel
+
+Import the repo in Vercel (framework preset: Other; `vercel.json` sets the build to `npm run build` and the output to `dist`). Set these environment variables in the Vercel project:
+
+| Variable | Value |
+| :--- | :--- |
+| `AI_API_KEY` | your Groq key (server only) |
+| `AI_PROVIDER_URL` | `https://api.groq.com/openai` |
+| `AI_MODEL` | e.g. `qwen/qwen3.8-27b` |
+| `AI_TTS_MODEL` | `canopylabs/orpheus-v1-english` (optional) |
+| `VITE_VAPI_PUBLIC_KEY`, `VITE_VAPI_ASSISTANT_ID` | optional, for the Vapi voice |
+
+Never add `VAPI_PRIVATE_KEY`. Without `AI_API_KEY` the proxy answers 503, the badge shows **Mossy: offline**, and the game still plays to the end. Set a spend limit in the Groq console, since the endpoint is public.
 
 ### Voice (optional)
 
-Set `VITE_VAPI_PUBLIC_KEY` and `VITE_VAPI_ASSISTANT_ID` in `.env.local`, then press `V` in game. Voice is off by default so no microphone prompt appears; the mic is muted as soon as the call connects. If Vapi fails, the browser's built-in speech is used, then nothing. The text always stays on screen.
+`V` cycles Mossy's voice: **off, Groq, Vapi**, and remembers the choice. Modes that are not configured are skipped.
+
+- **Groq:** a neural voice (Orpheus) through the same proxy. No microphone. `M` mutes it. Needs `AI_TTS_MODEL` and accepted model terms in the Groq console.
+- **Vapi:** a call with the mic muted, using `VITE_VAPI_PUBLIC_KEY` and `VITE_VAPI_ASSISTANT_ID`. It opens with a one-hour silence timeout so it does not hang up between lines, and reconnects if it drops. Expect a few seconds to connect.
+- If the chosen voice fails, the browser's built-in speech reads the line. The text always stays on screen.
 
 ## Prerequisites and quickstart
 

@@ -27,6 +27,7 @@ function setup(overrides: Partial<VoiceDeps> = {}, stored = '0') {
     bus,
     loadVapi: async () => vapi,
     assistantId: 'assistant-id',
+    tts: null,
     synth,
     isMuted: () => false,
     storage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => void store.set(k, v) },
@@ -51,7 +52,7 @@ describe('MossyVoice', () => {
     expect(voice.state).toBe('on');
     expect(vapi.start).toHaveBeenCalledWith('assistant-id', expect.any(Object));
     expect(vapi.setMuted).toHaveBeenCalledWith(true);
-    expect(store.get('decodify.voice.v1')).toBe('1');
+    expect(store.get('decodify.voice.v1')).toBe('vapi');
     bus.emit('mossy:line', { text: 'Spikes again?', source: 'ai' });
     expect(vapi.say).toHaveBeenCalledWith('Spikes again?', false, false);
   });
@@ -72,12 +73,7 @@ describe('MossyVoice', () => {
     expect(voice.state).toBe('failed');
   });
 
-  it('with no Vapi keys it uses browser speech, and with nothing it stays silent', async () => {
-    const a = setup({ loadVapi: null });
-    await a.voice.toggle();
-    a.bus.emit('mossy:line', { text: 'hi', source: 'offline' });
-    expect(a.synth).toHaveBeenCalledWith('hi');
-
+  it('with no voice configured, V stays off and nothing throws', async () => {
     const b = setup({ loadVapi: null, synth: null });
     await b.voice.toggle();
     expect(() => b.bus.emit('mossy:line', { text: 'hi', source: 'offline' })).not.toThrow();
@@ -91,12 +87,10 @@ describe('MossyVoice', () => {
     expect(vapi.say).not.toHaveBeenCalled();
   });
 
-  it('turning it off stops the call, and a dropped call returns to off', async () => {
-    const { voice, vapi, handlers } = setup();
+  it('turning it off stops the call', async () => {
+    const { voice, vapi } = setup();
     await voice.toggle();
-    handlers.get('call-end')?.();
-    expect(voice.state).toBe('off');
-    await voice.toggle(); // the player turns voice off: wanted = false, call stopped
+    await voice.toggle(); // the player turns voice off: call stopped
     expect(vapi.stop).toHaveBeenCalled();
     expect(voice.state).toBe('off');
     expect(voice.available).toBe(true);
@@ -108,6 +102,42 @@ describe('MossyVoice', () => {
     bus.on('voice:status', ({ state }) => seen.push(state));
     await voice.toggle();
     expect(seen).toEqual(['connecting', 'on', 'on']);
+  });
+});
+
+describe('MossyVoice modes', () => {
+  it('V cycles off -> Groq -> Vapi -> off, and Groq speaks each line', async () => {
+    const tts = vi.fn(async () => true);
+    const { bus, voice, vapi, store } = setup({ tts });
+    await voice.toggle();
+    expect(voice.mode).toBe('groq');
+    expect(store.get('decodify.voice.v1')).toBe('groq');
+    bus.emit('mossy:line', { text: 'Bonk.', source: 'ai' });
+    expect(tts).toHaveBeenCalledWith('Bonk.');
+    expect(vapi.start).not.toHaveBeenCalled();
+    await voice.toggle();
+    expect(voice.mode).toBe('vapi');
+    expect(vapi.start).toHaveBeenCalled();
+    await voice.toggle();
+    expect(voice.mode).toBe('off');
+    expect(vapi.stop).toHaveBeenCalled();
+  });
+
+  it('falls back to browser speech when Groq fails', async () => {
+    const { bus, voice, synth } = setup({ tts: async () => false });
+    await voice.toggle();
+    bus.emit('mossy:line', { text: 'Bonk.', source: 'ai' });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(synth).toHaveBeenCalledWith('Bonk.');
+  });
+
+  it('opens Vapi with a long silence timeout and reopens a dropped call', async () => {
+    const { voice, vapi, handlers } = setup();
+    await voice.toggle();
+    expect(vapi.start).toHaveBeenCalledWith('assistant-id', expect.objectContaining({ silenceTimeoutSeconds: 3600 }));
+    handlers.get('call-end')?.();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(vapi.start).toHaveBeenCalledTimes(2);
   });
 });
 

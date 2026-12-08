@@ -1,5 +1,6 @@
 import { fileURLToPath, URL } from 'node:url';
 import { defineConfig, loadEnv } from 'vite';
+import { proxyLlm } from './api/_lib/llmProxy';
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
@@ -16,21 +17,34 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 5173,
       open: false,
-      proxy: {
-        // Optional AI track: lets the browser reach a local OpenAI-compatible
-        // gateway (FreeLLMAPI) without CORS. The base game never calls it.
-        // Set FREELLMAPI_URL in `.env.local` to point at your gateway.
-        // The target is the gateway root WITHOUT `/v1` (the browser calls
-        // `/llm/v1/...`). The provider key is added here, on the server side,
-        // so it never ends up in the browser bundle. Never use a VITE_ variable.
-        '/llm': {
-          target: env.AI_PROVIDER_URL || env.FREELLMAPI_URL || 'http://localhost:3001',
-          changeOrigin: true,
-          rewrite: (path) => path.replace(/^\/llm/, ''),
-          ...(env.AI_API_KEY ? { headers: { Authorization: `Bearer ${env.AI_API_KEY}` } } : {}),
+    },
+    // `/llm/*` goes through the same guarded proxy as the Vercel function
+    // (api/_lib/llmProxy.ts), so dev and production behave the same. The key
+    // is read here, server side, from `.env.local`. Never use a VITE_ variable.
+    plugins: [
+      {
+        name: 'decodify-llm-proxy',
+        configureServer(server) {
+          server.middlewares.use('/llm', (req, res) => {
+            void (async () => {
+              const chunks: Buffer[] = [];
+              for await (const chunk of req) chunks.push(chunk as Buffer);
+              const body = req.method === 'POST' ? Buffer.concat(chunks) : undefined;
+              const request = new Request(`http://localhost/llm${req.url ?? ''}`, { method: req.method, body });
+              const reply = await proxyLlm(request, {
+                AI_API_KEY: env.AI_API_KEY,
+                AI_PROVIDER_URL: env.AI_PROVIDER_URL || env.FREELLMAPI_URL,
+                AI_MODEL: env.AI_MODEL || env.VITE_AI_MODEL,
+                AI_TTS_MODEL: env.AI_TTS_MODEL,
+              });
+              res.statusCode = reply.status;
+              reply.headers.forEach((value, key) => res.setHeader(key, value));
+              res.end(Buffer.from(await reply.arrayBuffer()));
+            })();
+          });
         },
       },
-    },
+    ],
     build: {
       target: 'es2022',
       assetsInlineLimit: 0,

@@ -72,7 +72,7 @@ describe('MossyDirector', () => {
   });
 
   it('caches a clean AI line and uses it next time', async () => {
-    const request = vi.fn(async () => 'Another spike, another snack for it.');
+    const request = vi.fn(async () => ['Another spike, another snack for it.']);
     const { lines, enter, die, tick } = setup(request);
     enter();
     tick(1000);
@@ -95,35 +95,30 @@ describe('MossyDirector', () => {
   });
 
   it('uses the cached AI line for the same trigger and heat', async () => {
-    const request = vi.fn(async () => 'You and spikes, a tragedy in jumps.');
+    const request = vi.fn(async () => ['You and the ground, a tragedy in jumps.']);
     const { lines, enter, die, tick } = setup(request);
     enter();
     tick(1000);
-    die();
+    die('spike');
     tick(1000);
-    die(); // heat 2 -> refill
+    die('fall'); // heat 1 roast -> refill pool death_repeat:1:1-1
     await flush();
-    enter('1-2');
     tick(1000);
-    die();
-    tick(1000);
-    die(); // heat 2 again -> cached AI line
+    die('enemy'); // heat 1 again in the same level -> pooled AI line
     expect(lines.at(-1)?.source).toBe('ai');
+    expect(lines.at(-1)?.text).toBe('You and the ground, a tragedy in jumps.');
   });
 
   it('rejects a bad AI line and keeps authored', async () => {
-    const { lines, enter, die, tick } = setup(async () => 'you died 3 times idiot');
+    const { lines, enter, die, tick } = setup(async () => ['you died 3 times idiot']);
     enter();
     tick(1000);
-    die();
+    die('spike');
     tick(1000);
-    die();
+    die('fall');
     await flush();
-    enter('1-2');
     tick(1000);
-    die();
-    tick(1000);
-    die();
+    die('enemy');
     expect(lines.at(-1)?.source).toBe('offline');
   });
 
@@ -155,6 +150,29 @@ describe('MossyDirector', () => {
     die();
     await flush();
     expect(director.current?.source).toBe('offline');
+  });
+
+  it('never shows the same AI line twice and tells the model what it already said', async () => {
+    let n = 0;
+    const words = ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot', 'Golf', 'Hotel', 'India', 'Juliet'];
+    const prompts: string[] = [];
+    const request = vi.fn(async (prompt: string) => {
+      prompts.push(prompt);
+      return [0, 1, 2].map(() => `${words[n++ % words.length]} is how you fell again.`);
+    });
+    const { lines, enter, die, tick } = setup(request);
+    enter();
+    const causes = ['spike', 'fall', 'enemy', 'bomb', 'boss'] as const;
+    for (let i = 0; i < 7; i++) {
+      tick(1000);
+      die(causes[i % causes.length]);
+      await flush();
+    }
+    const ai = lines.filter((l) => l.source === 'ai').map((l) => l.text);
+    expect(ai.length).toBeGreaterThan(2);
+    expect(new Set(ai).size).toBe(ai.length);
+    expect(prompts.at(-1)).toContain('Test Level');
+    expect(prompts.at(-1)).toContain(lines.at(-2)!.text);
   });
 
   it('a new run resets Mossy', () => {

@@ -1,21 +1,27 @@
+import { isMuted } from '@/audio/mute';
 import { bus as globalBus, type EventBus } from '@/core/EventBus';
 import type { GameEvents } from '@/types';
 
 /**
- * Mossy's voice. Text is always on screen; voice is an extra, and OFF by
- * default because starting a Vapi call asks the browser for the microphone.
+ * Mossy's voice. Text is always on screen; voice is an extra, OFF by default.
  *
- *   V  toggles it (remembered). Turning it on starts a Vapi call with the mic
- *      muted, then every Mossy line is spoken with `vapi.say()`.
+ *   V  cycles the voice (remembered): off -> Groq -> Vapi -> off.
+ *      Groq: one text-to-speech request per line through our `/llm` proxy
+ *            (neural voice, no microphone, about a second to first sound).
+ *      Vapi: a call with the mic muted; every line is spoken with `vapi.say()`.
+ *            The call is opened with a long silence timeout so it does not
+ *            hang up between Mossy's lines, and reopened if it drops.
+ *   A mode that is not configured is skipped.
  *
- * Fallback order: Vapi, then the browser's speechSynthesis, then silence.
- * Nothing here can throw into the game: every failure just turns Vapi off.
+ * If the chosen voice fails, the browser's speechSynthesis is the fallback.
+ * Nothing here can throw into the game.
  *
  * Keys: only the PUBLIC key and the assistant id are read (`VITE_` variables
  * are public by design). The Vapi private key must never be used in `src/`.
  */
 
 export type VoiceState = 'off' | 'connecting' | 'on' | 'failed';
+export type VoiceMode = 'off' | 'groq' | 'vapi';
 
 /** The slice of the Vapi web SDK we use, so tests can fake it. */
 export interface VapiLike {
@@ -31,6 +37,8 @@ export interface VoiceDeps {
   /** `null` when no Vapi keys are configured. */
   loadVapi: (() => Promise<VapiLike>) | null;
   assistantId: string;
+  /** Groq text-to-speech: resolves false on any failure. `null` when not available. */
+  tts: ((text: string) => Promise<boolean>) | null;
   /** Browser TTS, or `null` when unavailable. */
   synth: ((text: string) => void) | null;
   /** Is the game muted (M)? Browser TTS must respect it. */
@@ -45,15 +53,28 @@ export class MossyVoice {
   state: VoiceState = 'off';
   /** Why Vapi last failed (shown in the console, handy when debugging keys). */
   lastError = '';
+  mode: VoiceMode = 'off';
   private vapi: VapiLike | null = null;
-  private wanted = false;
 
   constructor(private readonly deps: VoiceDeps) {
-    this.wanted = deps.storage?.getItem(PREF_KEY) === '1';
+    const saved = deps.storage?.getItem(PREF_KEY);
+    const mode: VoiceMode = saved === 'groq' ? 'groq' : saved === 'vapi' || saved === '1' ? 'vapi' : 'off';
+    this.mode = this.usable(mode) ? mode : 'off';
+    if (this.mode === 'groq') this.state = 'on';
+  }
+
+  private get wanted(): boolean {
+    return this.mode !== 'off';
+  }
+
+  private usable(mode: VoiceMode): boolean {
+    if (mode === 'groq') return this.deps.tts !== null;
+    if (mode === 'vapi') return this.deps.loadVapi !== null && this.deps.assistantId !== '';
+    return true;
   }
 
   get available(): boolean {
-    return this.deps.loadVapi !== null || this.deps.synth !== null;
+    return this.deps.tts !== null || this.deps.loadVapi !== null || this.deps.synth !== null;
   }
 
   /** Subscribe to Mossy and wait for the first key press (browsers need a gesture). */
@@ -65,24 +86,44 @@ export class MossyVoice {
       const e = event as KeyboardEvent;
       if (e.repeat) return;
       if (e.code === 'KeyV') void this.toggle();
-      else if (this.wanted && this.state === 'off') void this.connect();
+      else if (this.mode === 'vapi' && this.state === 'off') void this.connect();
     });
     target?.addEventListener('beforeunload', () => void this.stopCall());
   }
 
+  /** V: next configured mode in off -> groq -> vapi -> off. */
   async toggle(): Promise<void> {
-    this.wanted = !this.wanted;
-    this.deps.storage?.setItem(PREF_KEY, this.wanted ? '1' : '0');
-    if (this.wanted) await this.connect();
-    else await this.stopCall();
+    const order: VoiceMode[] = ['off', 'groq', 'vapi'];
+    let next = this.mode;
+    do next = order[(order.indexOf(next) + 1) % order.length]!;
+    while (!this.usable(next));
+
+    if (this.mode === 'vapi') await this.stopCall();
+    this.mode = next;
+    this.deps.storage?.setItem(PREF_KEY, next === 'off' ? '0' : next);
+    if (next === 'vapi') {
+      this.state = 'off'; // leaving Groq's 'on' so connect() starts a call
+      await this.connect();
+    }
+    else this.setState(next === 'groq' ? 'on' : 'off');
     this.announce();
   }
 
   speak(text: string): void {
     if (!this.wanted || this.deps.isMuted()) return;
     try {
-      if (this.state === 'on' && this.vapi) this.vapi.say(text, false, false);
-      else if (this.state === 'failed' || this.deps.loadVapi === null) this.deps.synth?.(text);
+      if (this.state === 'failed' || (this.mode === 'vapi' && this.deps.loadVapi === null)) {
+        this.deps.synth?.(text);
+      } else if (this.mode === 'groq' && this.deps.tts) {
+        void this.deps.tts(text).then((ok) => {
+          if (ok || this.mode !== 'groq') return;
+          this.lastError = 'Groq speech failed (has the org accepted the Orpheus model terms?)';
+          console.warn(`[voice] ${this.lastError}; using browser speech for this line`);
+          this.deps.synth?.(text);
+        });
+      } else if (this.state === 'on' && this.vapi) {
+        this.vapi.say(text, false, false);
+      }
     } catch (error) {
       this.fail(error);
     }
@@ -100,12 +141,21 @@ export class MossyVoice {
       const vapi = await loadVapi();
       this.vapi = vapi;
       vapi.on('call-end', () => {
-        if (this.is('on')) this.setState('off');
+        if (!this.is('on')) return;
+        this.vapi = null;
+        this.setState('off');
+        // Dropped while the player still wants Vapi: reopen at once instead of waiting for a key.
+        if (this.mode === 'vapi') void this.connect();
       });
       vapi.on('error', (error) => this.fail(error));
       await withTimeout(
         (async () => {
-          await vapi.start(assistantId, { firstMessageMode: 'assistant-waits-for-user' });
+          // Mossy talks rarely: without a long silence timeout Vapi hangs up between lines.
+          await vapi.start(assistantId, {
+            firstMessageMode: 'assistant-waits-for-user',
+            silenceTimeoutSeconds: 3600,
+            maxDurationSeconds: 3600,
+          });
           vapi.setMuted(true); // we only want to talk AT the player, never listen
         })(),
         this.deps.startTimeoutMs ?? 10_000,
@@ -151,7 +201,7 @@ export class MossyVoice {
   }
 
   private announce(): void {
-    this.deps.bus.emit('voice:status', { state: this.state, wanted: this.wanted });
+    this.deps.bus.emit('voice:status', { state: this.state, wanted: this.wanted, mode: this.mode });
   }
 }
 
@@ -194,6 +244,37 @@ function browserSynth(): ((text: string) => void) | null {
   };
 }
 
+/** Groq neural TTS through the `/llm` proxy (the key stays on the server). One sound at a time. */
+function groqSpeech(isMuted: () => boolean): ((text: string) => Promise<boolean>) | null {
+  if (typeof window === 'undefined' || typeof AudioContext === 'undefined') return null;
+  let ctx: AudioContext | null = null;
+  let playing: AudioBufferSourceNode | null = null;
+  const base = (env('VITE_AI_BASE_URL') || '/llm/v1').replace(/\/+$/, '');
+  return async (text) => {
+    try {
+      const response = await fetch(`${base}/audio/speech`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ input: text.slice(0, 200), voice: 'troy' }),
+      });
+      if (!response.ok) return false;
+      ctx ??= new AudioContext();
+      if (ctx.state === 'suspended') await ctx.resume();
+      const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
+      if (isMuted()) return true;
+      playing?.stop();
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.connect(ctx.destination);
+      source.start();
+      playing = source;
+      return true;
+    } catch {
+      return false;
+    }
+  };
+}
+
 type VapiClass = new (publicKey: string) => VapiLike;
 
 /**
@@ -230,8 +311,9 @@ export const voice = new MossyVoice({
       }
     : null,
   assistantId: env('VITE_VAPI_ASSISTANT_ID'),
+  tts: groqSpeech(isMuted),
   synth: browserSynth(),
-  isMuted: () => false, // wired to the M key by the audio package
+  isMuted,
   storage: typeof localStorage === 'undefined' ? null : localStorage,
 });
 
