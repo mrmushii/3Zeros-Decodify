@@ -22,7 +22,7 @@ export const MOSSY_LINES: Record<TriggerKind, Record<Heat, string[]>> = {
     1: [
       '{deaths} deaths already? Bold strategy.',
       'The {cause} got you again. I am shocked. Not really.',
-      'Gravity wins again. Have a heart, you clearly need one.',
+      'Gravity wins again. Maybe try jumping next time.',
     ],
     2: [
       'Same mistake, {sameCause} times. Consistency is a skill, I suppose.',
@@ -92,5 +92,3 @@ export function authoredLine(
   const template = list[(snapshot.deaths + snapshot.crystals) % list.length];
   return fillSlots(template, snapshot, levelName);
 }
-
-export const PITY_LINE = ' Here, take a heart. You earned pity.';

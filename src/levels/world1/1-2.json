@@ -40,9 +40,9 @@
       "y": 14,
       "name": "Keeper",
       "lines": [
-        "Welcome to the workshop!",
-        "Open src/content/index.ts to add your own rules.",
-        "The spring over there is very proud of itself."
+        "Welcome to The Toolkit!",
+        "Grab the key on the high ledge to open the exit gate.",
+        "Hit the pink spring ahead to launch sky-high."
       ]
     },
     {

@@ -105,16 +105,18 @@ export class Boss extends Enemy {
     } else if (this.phase === 'charge') {
       this.setVelocityX(this.chargeDir * this.chargeSpeed);
       this.setFlipX(this.chargeDir > 0);
-      const slammed = this.body.blocked.left || this.body.blocked.right;
+      const slammed =
+        (this.chargeDir < 0 && this.body.blocked.left) ||
+        (this.chargeDir > 0 && this.body.blocked.right);
       if (slammed || this.phaseLeft <= 0) this.stun(1100, slammed);
     }
 
     if (this.x < this.minX) {
       this.x = this.minX;
-      if (this.phase === 'charge') this.stun(1100, true);
+      if (this.phase === 'charge' && this.chargeDir < 0) this.stun(1100, true);
     } else if (this.x > this.maxX) {
       this.x = this.maxX;
-      if (this.phase === 'charge') this.stun(1100, true);
+      if (this.phase === 'charge' && this.chargeDir > 0) this.stun(1100, true);
     }
   }
 

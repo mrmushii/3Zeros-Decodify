@@ -18,12 +18,16 @@ class AudioManager {
   start(game: Phaser.Game): void {
     this.game = game;
     game.sound.mute = this.muted;
+    bus.emit('audio:muted', { muted: this.muted });
 
     bus.on('sfx', ({ key }) => this.playSfx(key));
     bus.on('player:died', () => this.playSfx('hurt'));
     bus.on('level:complete', () => this.playSfx('jingle-clear'));
     bus.on('level:started', ({ levelId }) => this.playMusic(musicForLevel(levelId)));
-    bus.on('voice:status', ({ state }) => (this.voiceOn = state === 'on'));
+    bus.on(
+      'voice:status',
+      ({ state, wanted, speaking }) => (this.voiceOn = speaking ?? (wanted && state === 'on')),
+    );
     bus.on('mossy:line', () => {
       if (!this.voiceOn) this.playSfx('mossy-chirp');
     });
@@ -69,6 +73,7 @@ class AudioManager {
     } catch {
       /* storage off: mute just won't persist */
     }
+    bus.emit('audio:muted', { muted: this.muted });
     bus.emit('toast', { text: this.muted ? 'Sound off (M)' : 'Sound on (M)' });
   }
 }

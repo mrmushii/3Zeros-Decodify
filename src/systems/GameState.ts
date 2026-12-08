@@ -29,11 +29,11 @@ class GameState {
     bus.emit('run:started', { levelId });
   }
 
-  /** Entering a new level keeps lives/score, resets per-level counters. */
+  /** Entering a new level resets lives to 3 and resets per-level counters. */
   startLevel(levelId: string): void {
-    // A fresh level tops lives back up to 3 (never takes extra hearts away).
+    // A fresh level always starts with exactly 3 hearts.
     // Restarting the same level after a death does not refill.
-    if (levelId !== this.currentLevelId && this.lives < STARTING_LIVES) {
+    if (levelId !== this.currentLevelId && this.lives !== STARTING_LIVES) {
       this.lives = STARTING_LIVES;
       bus.emit('lives:changed', { lives: this.lives });
     }
@@ -93,12 +93,6 @@ class GameState {
     this.lives = Math.max(0, this.lives - 1);
     bus.emit('lives:changed', { lives: this.lives });
     return this.lives > 0;
-  }
-
-  /** A bonus life (Mossy's pity heart). */
-  addLife(): void {
-    this.lives += 1;
-    bus.emit('lives:changed', { lives: this.lives });
   }
 
   reset(): void {

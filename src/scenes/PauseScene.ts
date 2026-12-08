@@ -20,7 +20,8 @@ export class PauseScene extends Phaser.Scene {
       .rectangle(0, 0, GAME.WIDTH, GAME.HEIGHT, 0x05080d, 0.72)
       .setOrigin(0)
       .setScrollFactor(0)
-      .setDepth(DEPTH.overlay - 1);
+      .setDepth(DEPTH.overlay - 1)
+      .setInteractive();
 
     this.add
       .text(GAME.WIDTH / 2, 132, 'PAUSED', {

@@ -13,7 +13,7 @@ Decodify is a 2D Phaser 3 + TypeScript platformer for the **Decode December: Onl
 | Mossy (AI NPC) | Tracks your progress and talks: see below |
 | Voice | Optional Vapi voice for Mossy, switched on with `V` |
 | Audio | Music per scene, death, explosion and clear sounds, `M` to mute |
-| Lives | 3 lives per level. Mossy grants a pity heart on your second death in a level |
+| Lives | 3 hearts per level (refilled when entering a new level) |
 
 ## Mossy, the AI NPC
 
@@ -46,7 +46,7 @@ The key is added by the Vite dev proxy (`vite.config.ts`) on the server side, so
 
 ### Voice (optional)
 
-Set `VITE_VAPI_PUBLIC_KEY` and `VITE_VAPI_ASSISTANT_ID` in `.env.local`, then press `V` in game. Voice is off by default so no microphone prompt appears; the mic is muted as soon as the call connects. If Vapi fails, the browser's built-in speech is used, then nothing. The text always stays on screen.
+Set `VITE_VAPI_PUBLIC_KEY` and `VITE_VAPI_ASSISTANT_ID` in `.env.local`, then press `V` or click the top-right HUD voice pill (`V: Voice`). Voice uses a silent synthetic input track so no microphone prompt is required and the call works even without a microphone. Turning voice on confirms immediately once Vapi connects; if Vapi is unavailable, the browser's built-in speech synthesis is used, then silence. Pressing `M` mutes both game audio and voice. The text always stays on screen.
 
 ## Prerequisites and quickstart
 
