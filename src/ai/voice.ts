@@ -90,7 +90,12 @@ export class MossyVoice {
 
   constructor(private readonly deps: VoiceDeps) {
     const saved = deps.storage?.getItem(PREF_KEY);
-    const mode: VoiceMode = saved === 'groq' ? 'groq' : saved === 'vapi' || saved === '1' ? 'vapi' : 'off';
+    const mode: VoiceMode =
+      saved === '0' || saved === 'off'
+        ? 'off'
+        : saved === 'vapi' || saved === '1'
+          ? 'vapi'
+          : 'groq';
     this.mode = this.usable(mode) ? mode : 'off';
     if (this.mode === 'groq') this.state = 'on';
   }

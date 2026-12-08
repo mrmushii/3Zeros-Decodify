@@ -16,8 +16,10 @@ export class PauseScene extends Phaser.Scene {
     this.levelId = data.levelId ?? '1-1';
     input.clearTransient();
 
+    // Leave the 44px top HUD bar uncovered so its voice/pause controls stay clickable.
+    const hudHeight = 44;
     this.add
-      .rectangle(0, 0, GAME.WIDTH, GAME.HEIGHT, 0x05080d, 0.72)
+      .rectangle(0, hudHeight, GAME.WIDTH, GAME.HEIGHT - hudHeight, 0x05080d, 0.72)
       .setOrigin(0)
       .setScrollFactor(0)
       .setDepth(DEPTH.overlay - 1)

@@ -241,6 +241,22 @@ describe('MossyVoice', () => {
 });
 
 describe('MossyVoice modes', () => {
+  it('defaults to Groq when configured and no preference is stored', () => {
+    const tts = vi.fn(async () => true);
+    const bus = new EventBus<GameEvents>();
+    const voice = new MossyVoice({
+      bus,
+      loadVapi: null,
+      assistantId: '',
+      tts,
+      synth: null,
+      isMuted: () => false,
+      storage: { getItem: () => null, setItem: () => {} },
+    });
+    expect(voice.mode).toBe('groq');
+    expect(voice.state).toBe('on');
+  });
+
   it('V cycles off -> Groq -> Vapi -> off, and Groq speaks each line', async () => {
     const tts = vi.fn(async () => true);
     const { bus, voice, vapi, store } = setup({ tts });

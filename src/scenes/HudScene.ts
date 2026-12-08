@@ -8,6 +8,7 @@ import { TEX } from '@/core/textures';
 import { getLevel } from '@/levels/worlds';
 import type { GameScene } from '@/scenes/GameScene';
 import { gameState } from '@/systems/GameState';
+import { input } from '@/systems/InputManager';
 import { TouchControls } from '@/ui/TouchControls';
 
 const HUD_HEIGHT = 44;
@@ -341,7 +342,13 @@ export class HudScene extends Phaser.Scene {
   }
 
   private pauseGame(): void {
-    if (this.scene.isPaused(SCENES.GAME)) return;
+    if (this.scene.isPaused(SCENES.GAME)) {
+      bus.emit('sfx', { key: 'ui-click' });
+      input.clearTransient();
+      this.scene.stop(SCENES.PAUSE);
+      this.scene.resume(SCENES.GAME);
+      return;
+    }
     const game = this.scene.get(SCENES.GAME) as GameScene;
     if (!game.canPause) return;
     bus.emit('sfx', { key: 'ui-click' });
