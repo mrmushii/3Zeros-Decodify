@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { GAME } from '@/config/game';
+import { DEPTH, GAME } from '@/config/game';
 
 export interface ButtonOptions {
   width?: number;
@@ -39,6 +39,7 @@ export class Button extends Phaser.GameObjects.Container {
 
     this.add([this.bg, this.labelText]);
     this.setSize(width, height);
+    this.setDepth(DEPTH.overlay);
     this.setInteractive({ useHandCursor: true });
 
     this.on('pointerover', () => this.bg.setFillStyle(this.hover));

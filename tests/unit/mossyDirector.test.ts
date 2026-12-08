@@ -6,14 +6,12 @@ import type { GameEvents } from '@/types';
 function setup(requestLine: MossyDeps['requestLine'] = async () => null) {
   const bus = new EventBus<GameEvents>();
   let t = 0;
-  const grantHeart = vi.fn();
   const store = memoryStore();
   const director = new MossyDirector({
     bus,
     now: () => t,
     store,
     requestLine,
-    grantHeart,
     levelName: () => 'Test Level',
     parTimeMs: () => undefined,
   });
@@ -31,7 +29,7 @@ function setup(requestLine: MossyDeps['requestLine'] = async () => null) {
     });
   const die = (cause: GameEvents['player:died']['cause'] = 'spike') =>
     bus.emit('player:died', { levelId: '1-1', cause, x: 0, y: 0 });
-  return { bus, director, lines, grantHeart, store, enter, die, tick: (ms: number) => (t += ms) };
+  return { bus, director, lines, store, enter, die, tick: (ms: number) => (t += ms) };
 }
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
@@ -49,7 +47,7 @@ describe('MossyDirector', () => {
     expect(roast?.text.length).toBeGreaterThan(0);
   });
 
-  it('counts deaths across a simulated scene restart', () => {
+  it('counts deaths across a simulated scene restart and roasts without pity hearts', () => {
     const { lines, enter, die, tick } = setup();
     enter();
     tick(1000);
@@ -57,18 +55,19 @@ describe('MossyDirector', () => {
     enter(); // scene.restart
     tick(1000);
     die();
-    expect(lines.some((l) => l.text.includes('heart') || l.text.length > 0)).toBe(true);
-    expect(lines.filter((l) => /pity|heart/i.test(l.text))).toHaveLength(1);
+    expect(lines.length).toBe(2); // enter + 2nd death roast
+    expect(lines.some((l) => /pity|heart/i.test(l.text))).toBe(false);
   });
 
-  it('grants exactly one pity heart per level', () => {
-    const { enter, die, tick, grantHeart } = setup();
+  it('never appends pity or heart text across repeated deaths', () => {
+    const { lines, enter, die, tick } = setup();
     enter();
     for (let i = 0; i < 4; i++) {
       tick(1000);
       die();
     }
-    expect(grantHeart).toHaveBeenCalledTimes(1);
+    expect(lines.length).toBeGreaterThan(1);
+    expect(lines.every((l) => !/pity|heart/i.test(l.text))).toBe(true);
   });
 
   it('caches a clean AI line and uses it next time', async () => {

@@ -28,8 +28,6 @@ export interface Snapshot {
 export interface Decision {
   trigger: TriggerKind;
   heat: Heat;
-  /** The game grants one pity heart per level, on the 2nd death. */
-  pityHeart: boolean;
   snapshot: Snapshot;
 }
 
@@ -52,7 +50,6 @@ export class MossyProgress {
   crystals = 0;
   total = 0;
   private levelStart = 0;
-  private pityGiven = false;
   private crystalsAnnounced = false;
   private lastSpokeAt = Number.NEGATIVE_INFINITY;
 
@@ -64,7 +61,6 @@ export class MossyProgress {
     this.lastCause = undefined;
     this.crystals = 0;
     this.total = 0;
-    this.pityGiven = false;
     this.crystalsAnnounced = false;
     this.lastSpokeAt = Number.NEGATIVE_INFINITY;
   }
@@ -79,16 +75,12 @@ export class MossyProgress {
       this.deaths = 0;
       this.causes = {};
       this.lastCause = undefined;
-      this.pityGiven = false;
       this.levelStart = now;
     }
     this.crystals = 0;
     this.total = total;
     this.crystalsAnnounced = false;
-    return this.gate(
-      { trigger: 'enter', heat: 1, pityHeart: false, snapshot: this.snap(now) },
-      now,
-    );
+    return this.gate({ trigger: 'enter', heat: 1, snapshot: this.snap(now) }, now);
   }
 
   death(cause: DeathCause, now: number): Decision | null {
@@ -99,9 +91,7 @@ export class MossyProgress {
 
     const sameCause = this.causes[cause] ?? 1;
     const heat = Math.min(3, Math.max(1, sameCause)) as Heat;
-    const pityHeart = !this.pityGiven && this.deaths === DEATHS_FOR_ROAST;
-    if (pityHeart) this.pityGiven = true;
-    return this.gate({ trigger: 'death_repeat', heat, pityHeart, snapshot: this.snap(now) }, now);
+    return this.gate({ trigger: 'death_repeat', heat, snapshot: this.snap(now) }, now);
   }
 
   crystal(collected: number, total: number, now: number): Decision | null {
@@ -109,16 +99,13 @@ export class MossyProgress {
     this.total = total;
     if (total === 0 || collected < total || this.crystalsAnnounced) return null;
     this.crystalsAnnounced = true;
-    return this.gate(
-      { trigger: 'all_crystals', heat: 1, pityHeart: false, snapshot: this.snap(now) },
-      now,
-    );
+    return this.gate({ trigger: 'all_crystals', heat: 1, snapshot: this.snap(now) }, now);
   }
 
   complete(now: number, parTimeMs?: number): Decision | null {
     const snapshot = { ...this.snap(now), parTimeMs };
     if (parTimeMs === undefined || snapshot.timeMs >= parTimeMs) return null;
-    return this.gate({ trigger: 'fast_clear', heat: 1, pityHeart: false, snapshot }, now);
+    return this.gate({ trigger: 'fast_clear', heat: 1, snapshot }, now);
   }
 
   /** Call when a line was actually shown, to start the cooldown. */

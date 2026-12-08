@@ -20,15 +20,16 @@ describe('MossyProgress', () => {
     expect(p.death('spike', 4000)?.heat).toBe(3);
   });
 
-  it('grants one pity heart per level, on the second death', () => {
+  it('roasts on repeated deaths without granting extra hearts', () => {
     const p = new MossyProgress();
     p.enterLevel('1-1', 5, 0);
-    p.death('fall', 1000);
-    expect(p.death('fall', 2000)?.pityHeart).toBe(true);
-    expect(p.death('fall', 3000)?.pityHeart).toBe(false);
-    p.enterLevel('1-2', 5, 4000);
-    p.death('fall', 5000);
-    expect(p.death('fall', 6000)?.pityHeart).toBe(true);
+    expect(p.death('fall', 1000)).toBeNull();
+    const d2 = p.death('fall', 2000);
+    expect(d2?.trigger).toBe('death_repeat');
+    expect(d2?.heat).toBe(2);
+    const d3 = p.death('fall', 3000);
+    expect(d3?.trigger).toBe('death_repeat');
+    expect(d3?.heat).toBe(3);
   });
 
   it('survives a scene restart: same level id keeps the counters and the clock', () => {

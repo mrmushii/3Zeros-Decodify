@@ -92,7 +92,9 @@ export interface GameEvents {
     state: 'off' | 'connecting' | 'on' | 'failed';
     wanted: boolean;
     mode: 'off' | 'groq' | 'vapi';
+    speaking?: boolean;
   };
+  'audio:muted': { muted: boolean };
   'level:complete': { levelId: string; coins: number; score: number; lives: number };
   'game:over': { levelId: string; coins: number; score: number };
   toast: { text: string };

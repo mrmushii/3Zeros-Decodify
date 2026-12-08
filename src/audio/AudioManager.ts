@@ -14,15 +14,23 @@ class AudioManager {
   private lastPlayed = new Map<string, number>();
   private voiceOn = false;
 
+  get muted(): boolean {
+    return isMuted();
+  }
+
   start(game: Phaser.Game): void {
     this.game = game;
     game.sound.mute = isMuted();
+    bus.emit('audio:muted', { muted: isMuted() });
 
     bus.on('sfx', ({ key }) => this.playSfx(key));
     bus.on('player:died', () => this.playSfx('hurt'));
     bus.on('level:complete', () => this.playSfx('jingle-clear'));
     bus.on('level:started', ({ levelId }) => this.playMusic(musicForLevel(levelId)));
-    bus.on('voice:status', ({ state }) => (this.voiceOn = state === 'on'));
+    bus.on(
+      'voice:status',
+      ({ state, wanted, speaking }) => (this.voiceOn = speaking ?? (wanted && state === 'on')),
+    );
     bus.on('mossy:line', () => {
       if (!this.voiceOn) this.playSfx('mossy-chirp');
     });
@@ -61,9 +69,11 @@ class AudioManager {
   }
 
   toggleMute(): void {
-    setMuted(!isMuted());
-    if (this.game) this.game.sound.mute = isMuted();
-    bus.emit('toast', { text: isMuted() ? 'Sound off (M)' : 'Sound on (M)' });
+    const next = !isMuted();
+    setMuted(next);
+    if (this.game) this.game.sound.mute = next;
+    bus.emit('audio:muted', { muted: next });
+    bus.emit('toast', { text: next ? 'Sound off (M)' : 'Sound on (M)' });
   }
 }
 

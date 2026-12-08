@@ -50,11 +50,11 @@ export class ResultScene extends Phaser.Scene {
 
     const lines = complete
       ? [
-          `Coins collected   ${data.coins}`,
-          `Score             ${data.score}`,
-          `Lives remaining   ${data.lives}`,
+          `Crystals collected   ${data.coins}`,
+          `Score                ${data.score}`,
+          `Lives remaining      ${data.lives}`,
         ]
-      : [`Coins collected   ${data.coins}`, `Score             ${data.score}`];
+      : [`Crystals collected   ${data.coins}`, `Score                ${data.score}`];
 
     this.add
       .text(GAME.WIDTH / 2, 236, lines.join('\n'), {
@@ -72,7 +72,7 @@ export class ResultScene extends Phaser.Scene {
         .text(
           GAME.WIDTH / 2,
           316,
-          `best on this level   ${best.coins} coins  ·  ${best.score} pts`,
+          `best on this level   ${best.coins} crystals  ·  ${best.score} pts`,
           {
             fontFamily: GAME.MONO,
             fontSize: '13px',
@@ -89,28 +89,39 @@ export class ResultScene extends Phaser.Scene {
         onClick: () => this.startNext(next.id),
       });
       new Button(this, GAME.WIDTH / 2, 452, 'Retry this level', { onClick: () => this.retry() });
-    } else {
-      new Button(this, GAME.WIDTH / 2, 392, complete ? 'Back to level select' : 'Try again', {
-        primary: !complete,
-        onClick: () => (complete ? this.toSelect() : this.retry()),
+    } else if (!complete) {
+      new Button(this, GAME.WIDTH / 2, 392, 'Try again', {
+        primary: true,
+        onClick: () => this.retry(),
       });
       new Button(this, GAME.WIDTH / 2, 452, 'Level select', { onClick: () => this.toSelect() });
+    } else {
+      new Button(this, GAME.WIDTH / 2, 392, 'Back to level select', {
+        primary: true,
+        onClick: () => this.toSelect(),
+      });
+      new Button(this, GAME.WIDTH / 2, 452, 'Retry this level', { onClick: () => this.retry() });
     }
 
+    const footerHint =
+      complete && next
+        ? 'ENTER  next      R  retry      ESC  level select'
+        : !complete
+          ? 'ENTER / R  try again      ESC  level select'
+          : 'ENTER / ESC  level select      R  retry';
+
     this.add
-      .text(
-        GAME.WIDTH / 2,
-        GAME.HEIGHT - 26,
-        complete && next
-          ? 'ENTER  next      R  retry      ESC  level select'
-          : 'ENTER / ESC  level select      R  retry',
-        { fontFamily: GAME.MONO, fontSize: '12px', color: '#c9d6e8' },
-      )
+      .text(GAME.WIDTH / 2, GAME.HEIGHT - 26, footerHint, {
+        fontFamily: GAME.MONO,
+        fontSize: '12px',
+        color: '#c9d6e8',
+      })
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
 
     this.input.keyboard?.on('keydown-ENTER', () => {
       if (complete && next) this.startNext(next.id);
+      else if (!complete) this.retry();
       else this.toSelect();
     });
     this.input.keyboard?.on('keydown-ESC', () => this.toSelect());

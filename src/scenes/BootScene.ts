@@ -77,6 +77,8 @@ export class PreloadScene extends Phaser.Scene {
   }
 }
 
+const TITLE_FOOTER_TEXT = 'Press R twice to reset saved progress';
+
 export class TitleScene extends Phaser.Scene {
   private resetArmed = false;
   private footer!: Phaser.GameObjects.Text;
@@ -92,7 +94,7 @@ export class TitleScene extends Phaser.Scene {
     const centerX = GAME.WIDTH / 2;
 
     this.add
-      .text(centerX, 150, 'DECODIFY', {
+      .text(centerX, 146, 'DECODIFY', {
         fontFamily: GAME.FONT,
         fontSize: '72px',
         fontStyle: 'bold',
@@ -104,18 +106,21 @@ export class TitleScene extends Phaser.Scene {
       .setShadow(0, 6, '#00000055', 12);
 
     this.add
-      .text(centerX, 214, 'a platformer starter kit', {
+      .text(centerX, 212, 'Lost Jungle Edition', {
         fontFamily: GAME.FONT,
-        fontSize: '20px',
-        color: '#eaf3ff',
+        fontSize: '18px',
+        fontStyle: 'bold',
+        color: '#f2f7ff',
+        backgroundColor: '#0b1220cc',
+        padding: { x: 16, y: 5 },
       })
       .setOrigin(0.5);
 
-    const hero = this.add.sprite(centerX, 300, PLAYER_SPEC.texture, 0).setScale(3);
+    const hero = this.add.sprite(centerX, 298, PLAYER_SPEC.texture, 0).setScale(3);
     hero.play('player-run');
     this.tweens.add({
       targets: hero,
-      y: 284,
+      y: 282,
       duration: 420,
       yoyo: true,
       repeat: -1,
@@ -123,32 +128,38 @@ export class TitleScene extends Phaser.Scene {
     });
 
     this.add
-      .text(centerX, 392, 'Press ENTER or tap to play', {
+      .text(centerX, 384, 'Press ENTER or tap to play', {
         fontFamily: GAME.FONT,
         fontSize: '24px',
+        fontStyle: 'bold',
         color: '#ffd166',
+        stroke: '#1b2430',
+        strokeThickness: 6,
       })
       .setOrigin(0.5)
       .setShadow(0, 3, '#00000066', 6);
 
+    this.add.rectangle(0, GAME.HEIGHT - 84, GAME.WIDTH, 84, 0x0b1220, 0.82).setOrigin(0);
+    this.add.rectangle(0, GAME.HEIGHT - 84, GAME.WIDTH, 1, 0x2d3d56, 0.9).setOrigin(0);
+
     this.add
       .text(
         centerX,
-        444,
-        'A / D or ← →   move        SPACE   jump        ESC   pause        ~   tuning',
+        GAME.HEIGHT - 56,
+        'A/D move  ·  Space jump  ·  X bomb  ·  M sound  ·  V voice  ·  Esc pause  ·  ~ tuning',
         {
           fontFamily: GAME.MONO,
-          fontSize: '13px',
-          color: '#dbe7ff',
+          fontSize: '12px',
+          color: '#e6f0ff',
         },
       )
       .setOrigin(0.5);
 
     this.footer = this.add
-      .text(centerX, GAME.HEIGHT - 28, 'Workshop build 0.1   ·   R resets saved progress', {
+      .text(centerX, GAME.HEIGHT - 24, TITLE_FOOTER_TEXT, {
         fontFamily: GAME.MONO,
         fontSize: '12px',
-        color: '#c9d6e8',
+        color: '#b9c9dd',
       })
       .setOrigin(0.5);
 
@@ -168,7 +179,7 @@ export class TitleScene extends Phaser.Scene {
       this.footer.setText('Press R again to erase saved progress').setColor('#ffb4b4');
       this.time.delayedCall(2500, () => {
         this.resetArmed = false;
-        this.footer.setText('Workshop build 0.1   ·   R resets saved progress').setColor('#c9d6e8');
+        this.footer.setText(TITLE_FOOTER_TEXT).setColor('#b9c9dd');
       });
       return;
     }

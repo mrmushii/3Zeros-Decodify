@@ -56,6 +56,9 @@ export class LevelManager {
     this.spawnObjects();
 
     this.scene.physics.world.setBounds(0, 0, this.widthPx, this.heightPx);
+    // Block horizontal exits on left/right edges while leaving top (high jumps)
+    // and bottom (pit falls) open.
+    this.scene.physics.world.setBoundsCollision(true, true, false, false);
   }
 
   /** Tile coordinates -> centre of that tile, in pixels. */
@@ -63,11 +66,28 @@ export class LevelManager {
     return { x: tileCenter(tx, this.tileSize), y: tileCenter(ty, this.tileSize) };
   }
 
-  /** Is the tile under this world position solid? Used for ledge detection. */
+  /** Is the tile under this world position solid? */
   isSolidAt(px: number, py: number): boolean {
     const col = Math.floor(px / this.tileSize);
     const row = Math.floor(py / this.tileSize);
     return this.solidGrid.has(`${col},${row}`);
+  }
+
+  /** Can an enemy stand on the tile at this world position (solid OR one-way)? */
+  hasFloorAt(px: number, py: number): boolean {
+    const col = Math.floor(px / this.tileSize);
+    const row = Math.floor(py / this.tileSize);
+    if (col < 0 || row < 0 || col >= this.widthTiles || row >= this.heightTiles) return false;
+    const kind = this.kindAt(col, row);
+    return kind === 'solid' || kind === 'oneway';
+  }
+
+  /** Is there a floor spike hazard at this world position? */
+  isHazardAt(px: number, py: number): boolean {
+    const col = Math.floor(px / this.tileSize);
+    const row = Math.floor(py / this.tileSize);
+    if (col < 0 || row < 0 || col >= this.widthTiles || row >= this.heightTiles) return false;
+    return this.kindAt(col, row) === 'spike';
   }
 
   private kindAt(x: number, y: number): TileKind | null {

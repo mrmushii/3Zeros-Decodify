@@ -11,9 +11,10 @@ Decodify is a 2D Phaser 3 + TypeScript platformer for the **Decode December: Onl
 | Bombs | `X` drops a bomb at your feet, or tosses it if you are moving. Blasts break cracked walls, hurt the boss, and launch you (bomb-jump) to reach high ledges |
 | Boss | The Swamp Behemoth sleeps, patrols, winds up with a visible tell, then charges. Stomps do nothing. Three bomb hits kill it and it drops the key to the exit |
 | Mossy (AI NPC) | Tracks your progress and talks: see below |
-| Voice | Optional Vapi voice for Mossy, switched on with `V` |
-| Audio | Music per scene, death, explosion and clear sounds, `M` to mute |
-| Lives | 3 lives per level. Mossy grants a pity heart on your second death in a level |
+| Voice | Groq neural TTS by default (when configured) with optional Vapi call (`V` or click the HUD voice pill to cycle Groq, Vapi, off); browser `speechSynthesis` fallback |
+| Audio | Music per scene, death, explosion and clear sounds, `M` to mute both game audio and voice |
+| Lives | 3 hearts per level (refilled when entering a new level) |
+| UI & Polish | Clickable HUD voice/pause controls, pause menu depth/input fix, patrol edge/wall fixes, and toast positioning around the boss HP bar |
 
 ## Mossy, the AI NPC
 
@@ -29,7 +30,7 @@ Mossy reacts to what you actually do. The game decides **when** Mossy speaks and
 - Every trigger has hand-written lines in `src/content/mossyLines.ts`, filled with your real numbers (deaths, crystals, time).
 - AI lines are fetched in the background and cached in `localStorage`. Gameplay never waits on a network call. If a cached AI line exists it is shown, otherwise the authored line is.
 - Every AI line passes a filter (`src/ai/lineFilter.ts`): length limits, no links or markdown, no digits, no blocked words. A rejected line is dropped.
-- The HUD badge shows **Mossy: AI**, **Mossy: offline** or **checking**. After two failed replies it switches to offline.
+- The HUD badge shows **AI**, **Off**, or **...** alongside the voice/mute status (e.g., `AI · Voice: Groq`, `Off · V: Voice`, `Off · Muted (M)`). After two failed replies it switches to `Off`.
 - With no `.env.local` at all, the game boots and finishes with the authored lines.
 
 ### Turning the AI on (optional)
@@ -58,14 +59,14 @@ Import the repo in Vercel (framework preset: Other; `vercel.json` sets the build
 | `AI_TTS_MODEL` | `canopylabs/orpheus-v1-english` (optional) |
 | `VITE_VAPI_PUBLIC_KEY`, `VITE_VAPI_ASSISTANT_ID` | optional, for the Vapi voice |
 
-Never add `VAPI_PRIVATE_KEY`. Without `AI_API_KEY` the proxy answers 503, the badge shows **Mossy: offline**, and the game still plays to the end. Set a spend limit in the Groq console, since the endpoint is public.
+Never add `VAPI_PRIVATE_KEY`. Without `AI_API_KEY` the proxy answers 503, the badge shows **Off**, and the game still plays to the end. Set a spend limit in the Groq console, since the endpoint is public.
 
 ### Voice (optional)
 
-`V` cycles Mossy's voice: **off, Groq, Vapi**, and remembers the choice. Modes that are not configured are skipped.
+Groq neural TTS is enabled by default when configured; `V` (or clicking the top-right HUD voice pill) cycles Mossy's voice: **Groq, Vapi, off**, and remembers the choice. Modes that are not configured are skipped.
 
-- **Groq:** a neural voice (Orpheus) through the same proxy. No microphone. `M` mutes it. Needs `AI_TTS_MODEL` and accepted model terms in the Groq console.
-- **Vapi:** a call with the mic muted, using `VITE_VAPI_PUBLIC_KEY` and `VITE_VAPI_ASSISTANT_ID`. It opens with a one-hour silence timeout so it does not hang up between lines, and reconnects if it drops. Expect a few seconds to connect.
+- **Groq:** a neural voice (Orpheus) through the same proxy. No microphone. `M` mutes both game audio and voice. Needs `AI_TTS_MODEL` and accepted model terms in the Groq console.
+- **Vapi:** a call using a silent synthetic input track (no microphone prompt required, works even without a mic), with `VITE_VAPI_PUBLIC_KEY` and `VITE_VAPI_ASSISTANT_ID`. It opens with a one-hour silence timeout so it does not hang up between lines, and reconnects if it drops.
 - If the chosen voice fails, the browser's built-in speech reads the line. The text always stays on screen.
 
 ## Prerequisites and quickstart
@@ -89,21 +90,22 @@ The game must remain named **Decodify** across the title screen, browser tab (`i
 | :--- | :--- |
 | Move | `A` / `D` or Left / Right |
 | Jump | `Space`, `W`, `Z`, or Up |
-| Pause | `Esc` or `P` |
+| Pause / Resume | `Esc`, `P`, or click `❚❚` |
+| Quit to level select (Pause) | `Q` |
 | Restart level | `R` |
 | Unlock all levels (Level Select) | `U` |
-| Move between level cards | Left / Right, `Enter` to start |
+| Move between level cards | Left / Right, `Enter` to start (or `1`–`9` quick play) |
 | Tuning panel | `~` (backtick) |
 | Erase saved progress | `R` twice on the title screen |
 | Drop or toss a bomb | `X` |
 | Mute / unmute sound (remembered) | `M` |
-| Mossy voice on / off | `V` |
+| Cycle Mossy voice (Groq / Vapi / off) | `V` or click the HUD voice pill |
 
 Touch devices get the base on-screen controls; the bomb button is keyboard only (`X`).
 
 ## Asset credits
 
-**Art:** the dinosaur (walkers and the red boss) and the skeleton (level 1-3) come from the team's licensed, free-for-commercial-use asset packs `cartoon-dinosaur` (sheet 335) and `animation-skeleton` (sheet 458). `tools/cut_sprites.py` cuts the sheets into the transparent strips in `public/assets/` (`dino-green.png`, `dino-red.png`, `skeleton.png`). Pack author and licence: **add the pack's author and licence link here before submitting.** All other art is generated in code (`src/core/textures.ts`).
+**Art:** the dinosaur (walkers and the red boss) and the skeleton (level 1-3) come from the `cartoon-dinosaur` (sheet 335) and `animation-skeleton` (sheet 458) asset packs. `tools/cut_sprites.py` cuts the sheets into the transparent strips in `public/assets/` (`dino-green.png`, `dino-red.png`, `skeleton.png`). All other art is generated in code (`src/core/textures.ts`).
 
 Sound files live in `public/audio/` and are listed in `src/audio/manifest.ts`. The game runs silent if any are missing.
 
@@ -159,7 +161,7 @@ src/
   data/legend.ts          map character -> tile kind rules
   entities/               Player, Enemy, Walker, Coin, Npc, Goal, MovingPlatform, Key, Gate, Bomb, CrackedWall, Boss
   levels/                 worlds.ts + world1/*.json
-  scenes/                 Boot, Title, LevelSelect, Game, HUD, Pause, Result
+  scenes/                 Boot (Boot, Preload, Title), LevelSelect, Game, HUD, Pause, Result
   systems/                input, save, run state, level builder
   ui/                     Button, TuningPanel, TouchControls
   utils/                  math, level validation

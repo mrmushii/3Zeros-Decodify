@@ -1,15 +1,14 @@
 import { fitBody, resolveSkin, type SkinKey } from '@/content/enemyArt';
 import { Enemy } from '@/entities/Enemy';
+import { nextPatrolDir, type PatrolDir } from '@/entities/enemies/patrol';
 import type { GameScene } from '@/scenes/GameScene';
 
 /**
- * The simplest enemy: walks, turns at walls, turns at ledges.
- *
- * It queries the level's solid grid instead of raycasting, which is cheap and
- * easy to reason about. Copy this class to make your own patrol enemy.
+ * The simplest enemy: walks, turns at walls, other enemies, spikes, and ledges
+ * (on both solid ground and one-way platforms).
  */
 export class Walker extends Enemy {
-  private dir = -1;
+  private dir: PatrolDir = -1;
 
   constructor(scene: GameScene, x: number, y: number, skinKey: SkinKey = 'dino-green') {
     const skin = resolveSkin(scene, skinKey);
@@ -21,17 +20,34 @@ export class Walker extends Enemy {
     this.play(skin.anim);
   }
 
-  protected tick(_time: number, _delta: number): void {
-    if (this.body.blocked.left) this.dir = 1;
-    if (this.body.blocked.right) this.dir = -1;
+  override onEnemyBump(otherX: number): void {
+    if (!this.alive) return;
+    if (this.body.center.x < otherX) this.dir = -1;
+    else if (this.body.center.x > otherX) this.dir = 1;
+    else this.dir = (this.dir * -1) as PatrolDir;
+  }
 
-    // Look one body-width ahead, at foot level. No floor there? Turn around.
+  protected tick(_time: number, _delta: number): void {
     const level = (this.scene as GameScene).level;
-    if (level) {
-      const aheadX = this.x + this.dir * (this.body.halfWidth + 4);
-      const footY = this.body.bottom + 4;
-      if (!level.isSolidAt(aheadX, footY)) this.dir *= -1;
-    }
+    const onGround = this.body.blocked.down || this.body.touching.down;
+    const probeOffset = this.body.halfWidth + 4;
+    const cx = this.body.center.x;
+    const aheadX = cx + this.dir * probeOffset;
+    const behindX = cx - this.dir * probeOffset;
+    const footY = this.body.bottom + 4;
+    const hazardY = this.body.bottom - 4;
+
+    this.dir = nextPatrolDir(this.dir, {
+      blockedLeft: this.body.blocked.left,
+      blockedRight: this.body.blocked.right,
+      touchingLeft: this.body.touching.left,
+      touchingRight: this.body.touching.right,
+      onGround,
+      aheadHasFloor: level ? level.hasFloorAt(aheadX, footY) : true,
+      behindHasFloor: level ? level.hasFloorAt(behindX, footY) : true,
+      aheadHasHazard: level ? level.isHazardAt(aheadX, hazardY) : false,
+      behindHasHazard: level ? level.isHazardAt(behindX, hazardY) : false,
+    });
 
     this.setVelocityX(this.dir * this.speed);
     this.setFlipX(this.dir > 0);
