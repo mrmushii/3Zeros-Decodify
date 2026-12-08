@@ -1,4 +1,4 @@
-import { proxyLlm } from '../_lib/llmProxy';
+import { proxyLlm } from '../_lib/llmProxy.js';
 
 // Vercel function behind the `/llm/*` rewrite in vercel.json. Env vars are set in the Vercel dashboard.
 const env = () => ({
