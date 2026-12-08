@@ -63,6 +63,7 @@ export class GameScene extends Phaser.Scene {
   private gameOverPending = false;
   /** Coin objects in the level, i.e. the crystals Mossy counts. */
   private crystalsTotal = 0;
+  private bombTipShown = false;
   private tuning?: TuningPanel;
   /** Last-seen platform positions, so we can compute their per-frame motion. */
   private platformPrev = new Map<MovingPlatform, { x: number; y: number }>();
@@ -83,6 +84,7 @@ export class GameScene extends Phaser.Scene {
     this.finished = false;
     this.dying = false;
     this.gameOverPending = false;
+    this.bombTipShown = false;
     this.platformPrev.clear();
     this.crystalsTotal = (def.objects ?? []).filter((o) => o.type === 'coin').length;
     gameState.startLevel(def.id);
@@ -172,7 +174,21 @@ export class GameScene extends Phaser.Scene {
     this.physics.add.collider(this.groups.enemies, this.level.solids);
     this.physics.add.collider(this.groups.enemies, this.level.oneways);
     this.physics.add.collider(this.groups.enemies, this.groups.platforms);
-    this.physics.add.collider(this.groups.enemies, this.groups.enemies);
+    this.physics.add.collider(this.groups.enemies, this.groups.enemies, (objA, objB) => {
+      const a = objA as Enemy;
+      const b = objB as Enemy;
+      if (!a.alive || !b.alive || !a.body || !b.body) return;
+      const horizontalHit =
+        a.body.touching.left ||
+        a.body.touching.right ||
+        b.body.touching.left ||
+        b.body.touching.right;
+      const sameRow = Math.abs(a.body.center.y - b.body.center.y) < Math.max(a.body.halfHeight, b.body.halfHeight);
+      if (horizontalHit && sameRow) {
+        a.onEnemyBump(b.body.center.x);
+        b.onEnemyBump(a.body.center.x);
+      }
+    });
 
     // Gates and cracked walls block the player, enemies and bombs.
     this.physics.add.collider(this.player, this.groups.gates, (_p, object) => {
@@ -196,9 +212,11 @@ export class GameScene extends Phaser.Scene {
     });
     this.physics.add.overlap(this.player, this.groups.bombPickups, (_p, object) => {
       if ((object as BombPickup).take()) {
-        bus.emit('toast', {
-          text: 'Bomb ready. X drops it at your feet: stand on it for a bomb-jump, or move first to toss it.',
-        });
+        const text = this.bombTipShown
+          ? 'Bomb ready (X).'
+          : 'Bomb ready! Press X to drop (bomb-jump) or move + X to toss.';
+        this.bombTipShown = true;
+        bus.emit('toast', { text });
       }
     });
 
@@ -371,7 +389,7 @@ export class GameScene extends Phaser.Scene {
 
   /* ------------------------------------------------------------- state */
 
-  /** Tell Mossy (before lives change, so a pity heart can still save the run). */
+  /** Tell Mossy so it can react to repeated deaths. */
   private announceDeath(cause: DeathCause): void {
     bus.emit('player:died', {
       levelId: this.levelDef.id,

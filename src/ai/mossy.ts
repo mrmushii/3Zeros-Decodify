@@ -2,10 +2,9 @@ import { acceptLine, isLineReply } from '@/ai/lineFilter';
 import { buildPrompt, MOSSY_SYSTEM } from '@/ai/mossyPrompt';
 import { MossyProgress, type Decision, type Heat, type TriggerKind } from '@/ai/progress';
 import { askJson, probeAi } from '@/ai/client';
-import { authoredLine, PITY_LINE } from '@/content/mossyLines';
+import { authoredLine } from '@/content/mossyLines';
 import { bus as globalBus, type EventBus } from '@/core/EventBus';
 import { getLevel } from '@/levels/worlds';
-import { gameState } from '@/systems/GameState';
 import type { GameEvents } from '@/types';
 
 /**
@@ -44,7 +43,6 @@ export interface MossyDeps {
   store: LineStore;
   /** Resolves to the model's raw lines, or null on any failure. */
   requestLine: (prompt: string) => Promise<string[] | null>;
-  grantHeart: () => void;
   levelName: (levelId: string) => string;
   parTimeMs: (levelId: string) => number | undefined;
 }
@@ -146,6 +144,7 @@ export class MossyDirector {
 
   /** Boot probe for the badge. */
   setOnline(online: boolean): void {
+    if (online) this.nullStreak = 0;
     if (this.online === online) return;
     this.online = online;
     this.deps.bus.emit('mossy:status', { online });
@@ -164,12 +163,8 @@ export class MossyDirector {
     // Unused AI line if the pool has one (heat 3 is authored-only), else authored.
     const key = this.cacheKey(trigger, heat, snapshot.levelId);
     const cached = heat < 3 ? this.deps.store.take(key) : null;
-    let text = cached ?? authoredLine(trigger, heat, snapshot, levelName);
+    const text = cached ?? authoredLine(trigger, heat, snapshot, levelName);
     const source = cached ? 'ai' : 'offline';
-    if (decision.pityHeart) {
-      this.deps.grantHeart();
-      text += PITY_LINE;
-    }
 
     this.progress.markSpoke(this.deps.now());
     this.current = { text, source, at: this.deps.now() };
@@ -231,7 +226,6 @@ export const mossy = new MossyDirector({
   now: () => Date.now(),
   store: browserStore(),
   requestLine,
-  grantHeart: () => gameState.addLife(),
   levelName: (id) => getLevel(id)?.name ?? 'the jungle',
   parTimeMs: (id) => getLevel(id)?.meta?.parTimeMs,
 });
@@ -239,5 +233,7 @@ export const mossy = new MossyDirector({
 /** Call once at boot: subscribe to the bus and probe the gateway. */
 export function startMossy(): void {
   mossy.start();
-  void probeAi().then((online) => mossy.setOnline(online));
+  void probeAi().then((online) => {
+    if (mossy.online === null) mossy.setOnline(online);
+  });
 }

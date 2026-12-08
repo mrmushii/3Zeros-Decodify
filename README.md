@@ -13,7 +13,7 @@ Decodify is a 2D Phaser 3 + TypeScript platformer for the **Decode December: Onl
 | Mossy (AI NPC) | Tracks your progress and talks: see below |
 | Voice | Optional Vapi voice for Mossy, switched on with `V` |
 | Audio | Music per scene, death, explosion and clear sounds, `M` to mute |
-| Lives | 3 lives per level. Mossy grants a pity heart on your second death in a level |
+| Lives | 3 hearts per level (refilled when entering a new level) |
 
 ## Mossy, the AI NPC
 
@@ -62,10 +62,10 @@ Never add `VAPI_PRIVATE_KEY`. Without `AI_API_KEY` the proxy answers 503, the ba
 
 ### Voice (optional)
 
-`V` cycles Mossy's voice: **off, Groq, Vapi**, and remembers the choice. Modes that are not configured are skipped.
+`V` (or clicking the top-right HUD voice pill) cycles Mossy's voice: **off, Groq, Vapi**, and remembers the choice. Modes that are not configured are skipped.
 
-- **Groq:** a neural voice (Orpheus) through the same proxy. No microphone. `M` mutes it. Needs `AI_TTS_MODEL` and accepted model terms in the Groq console.
-- **Vapi:** a call with the mic muted, using `VITE_VAPI_PUBLIC_KEY` and `VITE_VAPI_ASSISTANT_ID`. It opens with a one-hour silence timeout so it does not hang up between lines, and reconnects if it drops. Expect a few seconds to connect.
+- **Groq:** a neural voice (Orpheus) through the same proxy. No microphone. `M` mutes both game audio and voice. Needs `AI_TTS_MODEL` and accepted model terms in the Groq console.
+- **Vapi:** a call using a silent synthetic input track (no microphone prompt required, works even without a mic), with `VITE_VAPI_PUBLIC_KEY` and `VITE_VAPI_ASSISTANT_ID`. It opens with a one-hour silence timeout so it does not hang up between lines, and reconnects if it drops.
 - If the chosen voice fails, the browser's built-in speech reads the line. The text always stays on screen.
 
 ## Prerequisites and quickstart

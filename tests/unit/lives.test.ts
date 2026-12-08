@@ -24,11 +24,12 @@ describe('lives', () => {
     expect(gameState.lives).toBe(2);
   });
 
-  it('never takes away a pity heart', () => {
+  it('always starts each level with 3 hearts and ends the run on the 3rd loss', () => {
     gameState.startRun('1-1');
-    gameState.addLife();
-    expect(gameState.lives).toBe(4);
-    gameState.startLevel('1-2');
-    expect(gameState.lives).toBe(4);
+    expect(gameState.lives).toBe(3);
+    expect(gameState.loseLife()).toBe(true);
+    expect(gameState.loseLife()).toBe(true);
+    expect(gameState.loseLife()).toBe(false);
+    expect(gameState.lives).toBe(0);
   });
 });

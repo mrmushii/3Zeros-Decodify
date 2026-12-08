@@ -28,11 +28,13 @@ export class LevelSelectScene extends Phaser.Scene {
   }
 
   create(): void {
+    this.cards = [];
+    this.selected = 0;
     const theme = resolveTheme('meadow');
     createBackground(this, theme, GAME.WIDTH);
 
     this.add
-      .text(GAME.WIDTH / 2, 64, 'Choose a Level', {
+      .text(GAME.WIDTH / 2, 60, 'Choose a Level', {
         fontFamily: GAME.FONT,
         fontSize: '42px',
         fontStyle: 'bold',
@@ -43,20 +45,25 @@ export class LevelSelectScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     this.add
-      .text(GAME.WIDTH / 2, 106, 'Beat a level to unlock the next one', {
+      .text(GAME.WIDTH / 2, 112, 'Beat a level to unlock the next one', {
         fontFamily: GAME.FONT,
-        fontSize: '16px',
-        color: '#e6f0ff',
+        fontSize: '15px',
+        color: '#f2f7ff',
+        backgroundColor: '#0b1220cc',
+        padding: { x: 14, y: 5 },
       })
       .setOrigin(0.5);
 
     let worldIndex = 0;
     for (const world of WORLDS) {
       this.add
-        .text(GAME.WIDTH / 2, 168 + worldIndex * 210, world.name, {
+        .text(GAME.WIDTH / 2, 166 + worldIndex * 210, world.name, {
           fontFamily: GAME.MONO,
           fontSize: '14px',
+          fontStyle: 'bold',
           color: '#ffe9a8',
+          backgroundColor: '#0b1220bb',
+          padding: { x: 14, y: 4 },
         })
         .setOrigin(0.5);
 
@@ -67,24 +74,31 @@ export class LevelSelectScene extends Phaser.Scene {
     }
 
     this.add
+      .rectangle(0, GAME.HEIGHT - 78, GAME.WIDTH, 78, 0x0b1220, 0.82)
+      .setOrigin(0);
+    this.add
+      .rectangle(0, GAME.HEIGHT - 78, GAME.WIDTH, 1, 0x2d3d56, 0.9)
+      .setOrigin(0);
+
+    this.add
       .text(
         GAME.WIDTH / 2,
-        GAME.HEIGHT - 34,
-        '← →  select        ENTER  play        1-9  quick play        U  unlock all        ESC  back',
-        { fontFamily: GAME.MONO, fontSize: '13px', color: '#dbe7ff' },
+        GAME.HEIGHT - 54,
+        'In a level:  A D move  ·  Space jump  ·  X bomb  ·  R restart  ·  Esc pause  ·  M sound  ·  V voice',
+        {
+          fontFamily: GAME.MONO,
+          fontSize: '12px',
+          color: '#ffe9a8',
+        },
       )
       .setOrigin(0.5);
 
     this.add
       .text(
         GAME.WIDTH / 2,
-        GAME.HEIGHT - 62,
-        'In a level:  A D move  ·  Space jump  ·  X bomb  ·  R restart  ·  Esc pause  ·  M sound',
-        {
-          fontFamily: GAME.MONO,
-          fontSize: '13px',
-          color: '#ffe9a8',
-        },
+        GAME.HEIGHT - 24,
+        '← →  select        ENTER  play        1-9  quick play        U  unlock all        ESC  back',
+        { fontFamily: GAME.MONO, fontSize: '13px', color: '#e6f0ff' },
       )
       .setOrigin(0.5);
 

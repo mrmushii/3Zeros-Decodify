@@ -138,7 +138,7 @@ export async function askLines(prompt: string, options: AskOptions = {}): Promis
  * Quick reachability check (`GET <base>/models`) used for the "Mossy: AI /
  * offline" badge. A static host answers with HTML, which counts as offline.
  */
-export async function probeAi(timeoutMs = 2000): Promise<boolean> {
+export async function probeAi(timeoutMs = 4500): Promise<boolean> {
   const { baseUrl } = aiConfig();
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);

@@ -34,6 +34,11 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
 
   protected abstract tick(time: number, delta: number): void;
 
+  /** Called when two enemies collide horizontally. Subclasses may turn away. */
+  onEnemyBump(_otherX: number): void {
+    /* default: ignore */
+  }
+
   /**
    * A bomb blast reached this enemy. Returns true if it died (the scene then
    * awards the points). Override for enemies that take several hits.
