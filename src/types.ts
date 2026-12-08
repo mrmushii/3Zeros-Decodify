@@ -81,6 +81,7 @@ export interface GameEvents {
     crystalsTotal: number;
   };
   'run:started': { levelId: string };
+  'inventory:changed': { hasKey: boolean; bombs: number };
   'player:died': { levelId: string; cause: DeathCause; x: number; y: number };
   'crystal:collected': { collected: number; total: number };
   'mossy:line': { text: string; source: 'ai' | 'offline' };

@@ -128,6 +128,13 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.jumpCutDone = true;
   }
 
+  /** Blasted by a bomb: set velocity directly (the bomb-jump). */
+  launch(vx: number, vy: number): void {
+    this.body.setVelocity(vx, vy);
+    this.jumpCutDone = true;
+    this.coyote = 0;
+  }
+
   /**
    * Extension hook for extra air jumps.
    *

@@ -18,6 +18,11 @@ export const TEX = {
   walker: 'walker',
   npc: 'npc',
   coin: 'coin',
+  key: 'key',
+  bomb: 'bomb',
+  bombPickup: 'bomb-pickup',
+  gate: 'gate',
+  wall: 'wall-cracked',
   goal: 'goal',
   spring: 'spring',
   spike: 'spike',
@@ -233,6 +238,108 @@ function drawCoin(ctx: Ctx): void {
     ],
     '#e8fff8',
   );
+}
+
+function drawKey(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 24, 24);
+  ctx.fillStyle = '#b8790a';
+  circle(ctx, 7, 9, 6);
+  ctx.fill();
+  ctx.fillStyle = '#ffd166';
+  circle(ctx, 7, 9, 5);
+  ctx.fill();
+  ctx.fillStyle = '#b8790a';
+  circle(ctx, 7, 9, 2);
+  ctx.fill();
+  ctx.fillStyle = '#ffd166';
+  ctx.fillRect(11, 8, 11, 3);
+  ctx.fillRect(17, 11, 3, 5);
+  ctx.fillRect(21, 11, 2, 4);
+  ctx.fillStyle = '#fff3c4';
+  ctx.fillRect(12, 8, 8, 1);
+}
+
+function drawBomb(ctx: Ctx, glow = false): void {
+  ctx.clearRect(0, 0, 24, 24);
+  if (glow) {
+    ctx.strokeStyle = '#ffb347';
+    ctx.globalAlpha = 0.7;
+    ctx.lineWidth = 2;
+    circle(ctx, 11, 14, 10.5);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+  ctx.fillStyle = '#20232b';
+  circle(ctx, 11, 14, 8.5);
+  ctx.fill();
+  ctx.fillStyle = '#434a5c';
+  circle(ctx, 8.5, 11.5, 2.6);
+  ctx.fill();
+  ctx.strokeStyle = '#8b6b3e';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(14, 7);
+  ctx.quadraticCurveTo(17, 3, 20, 4);
+  ctx.stroke();
+  ctx.fillStyle = '#ffd166';
+  circle(ctx, 20.5, 3.5, 2.6);
+  ctx.fill();
+  ctx.fillStyle = '#ff6b3d';
+  circle(ctx, 20.5, 3.5, 1.3);
+  ctx.fill();
+}
+
+/** A locked door, 1 tile wide and 3 tall. */
+function drawGate(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 32, 96);
+  ctx.fillStyle = '#4a3322';
+  ctx.fillRect(0, 0, 32, 96);
+  ctx.fillStyle = '#6b4a30';
+  ctx.fillRect(2, 0, 28, 96);
+  ctx.fillStyle = '#9aa4b5';
+  for (const x of [6, 14, 22]) ctx.fillRect(x, 0, 4, 96);
+  ctx.fillStyle = '#5d6676';
+  for (const x of [6, 14, 22]) ctx.fillRect(x + 3, 0, 1, 96);
+  ctx.fillStyle = '#3a2a1c';
+  for (const y of [14, 78]) ctx.fillRect(0, y, 32, 5);
+  ctx.fillStyle = '#ffd166';
+  rounded(ctx, 8, 38, 16, 20, 3);
+  ctx.fill();
+  ctx.fillStyle = '#3a2a1c';
+  circle(ctx, 16, 46, 3);
+  ctx.fill();
+  ctx.fillRect(15, 46, 2, 7);
+}
+
+function drawWall(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 32, 32);
+  ctx.fillStyle = '#6e5a4a';
+  ctx.fillRect(0, 0, 32, 32);
+  ctx.fillStyle = '#85705d';
+  for (const [x, y, w] of [
+    [1, 1, 14],
+    [17, 1, 14],
+    [1, 17, 8],
+    [11, 17, 20],
+  ] as const) {
+    ctx.fillRect(x, y, w, 14);
+  }
+  ctx.strokeStyle = '#2b2118';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(15, 0);
+  ctx.lineTo(19, 8);
+  ctx.lineTo(13, 15);
+  ctx.lineTo(20, 23);
+  ctx.lineTo(16, 32);
+  ctx.stroke();
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(19, 8);
+  ctx.lineTo(27, 11);
+  ctx.moveTo(13, 15);
+  ctx.lineTo(5, 20);
+  ctx.stroke();
 }
 
 function drawGoal(ctx: Ctx): void {
@@ -462,6 +569,11 @@ export function createGameTextures(scene: Phaser.Scene): void {
   makeCanvas(scene, TEX.spring, 32, 32, drawSpring);
   makeCanvas(scene, TEX.platform, 96, 24, drawPlatform);
   makeCanvas(scene, TEX.coin, 24, 24, drawCoin);
+  makeCanvas(scene, TEX.key, 24, 24, drawKey);
+  makeCanvas(scene, TEX.bomb, 24, 24, (ctx) => drawBomb(ctx, false));
+  makeCanvas(scene, TEX.bombPickup, 24, 24, (ctx) => drawBomb(ctx, true));
+  makeCanvas(scene, TEX.gate, 32, 96, drawGate);
+  makeCanvas(scene, TEX.wall, 32, 32, drawWall);
   makeCanvas(scene, TEX.goal, 32, 96, drawGoal);
   makeCanvas(scene, TEX.npc, 32, 32, drawNpc);
   makeCanvas(scene, TEX.walker, 64, 32, drawWalker);

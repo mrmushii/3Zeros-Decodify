@@ -6,8 +6,13 @@ import { createBackground } from '@/core/background';
 import { bus } from '@/core/EventBus';
 import { TEX } from '@/core/textures';
 import { createPlayer } from '@/content/player';
+import { Bomb } from '@/entities/Bomb';
+import type { BombPickup } from '@/entities/BombPickup';
 import type { Coin } from '@/entities/Coin';
+import type { CrackedWall } from '@/entities/CrackedWall';
 import type { Enemy } from '@/entities/Enemy';
+import type { Gate } from '@/entities/Gate';
+import type { Key } from '@/entities/Key';
 import type { MovingPlatform } from '@/entities/MovingPlatform';
 import type { Npc } from '@/entities/Npc';
 import type { Player } from '@/entities/Player';
@@ -15,6 +20,7 @@ import type { Spring } from '@/entities/Spring';
 import { getLevel, nextLevel } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
 import { input } from '@/systems/InputManager';
+import { BLAST_RADIUS, launchVelocity, pointInBlast, rectInBlast } from '@/systems/blast';
 import { LevelManager } from '@/systems/LevelManager';
 import { save } from '@/systems/SaveManager';
 import { TuningPanel } from '@/ui/TuningPanel';
@@ -27,6 +33,11 @@ export interface WorldGroups {
   springs: Phaser.Physics.Arcade.StaticGroup;
   hazards: Phaser.Physics.Arcade.StaticGroup;
   platforms: Phaser.Physics.Arcade.Group;
+  keys: Phaser.Physics.Arcade.Group;
+  gates: Phaser.Physics.Arcade.StaticGroup;
+  walls: Phaser.Physics.Arcade.StaticGroup;
+  bombPickups: Phaser.Physics.Arcade.Group;
+  bombs: Phaser.Physics.Arcade.Group;
 }
 
 interface GameSceneData {
@@ -86,6 +97,11 @@ export class GameScene extends Phaser.Scene {
       springs: this.physics.add.staticGroup(),
       hazards: this.physics.add.staticGroup(),
       platforms: this.physics.add.group({ allowGravity: false }),
+      keys: this.physics.add.group({ allowGravity: false }),
+      gates: this.physics.add.staticGroup(),
+      walls: this.physics.add.staticGroup(),
+      bombPickups: this.physics.add.group({ allowGravity: false }),
+      bombs: this.physics.add.group(),
     };
 
     this.level = new LevelManager(this, def);
@@ -130,6 +146,7 @@ export class GameScene extends Phaser.Scene {
 
     this.player.update(time, delta);
     this.carryRiders();
+    if (input.consumeBomb()) this.dropBomb();
 
     if (this.player.y > this.level.heightPx + 120) this.killPlayer('fall');
   }
@@ -153,6 +170,32 @@ export class GameScene extends Phaser.Scene {
     this.physics.add.collider(this.groups.enemies, this.level.oneways);
     this.physics.add.collider(this.groups.enemies, this.groups.platforms);
     this.physics.add.collider(this.groups.enemies, this.groups.enemies);
+
+    // Gates and cracked walls block the player, enemies and bombs.
+    this.physics.add.collider(this.player, this.groups.gates, (_p, object) => {
+      this.handleGate(object as Gate);
+    });
+    this.physics.add.collider(this.player, this.groups.walls);
+    this.physics.add.collider(this.groups.enemies, this.groups.gates);
+    this.physics.add.collider(this.groups.enemies, this.groups.walls);
+    for (const solid of [
+      this.level.solids,
+      this.level.oneways,
+      this.groups.platforms,
+      this.groups.gates,
+      this.groups.walls,
+    ]) {
+      this.physics.add.collider(this.groups.bombs, solid);
+    }
+
+    this.physics.add.overlap(this.player, this.groups.keys, (_p, object) => {
+      this.handleKey(object as Key);
+    });
+    this.physics.add.overlap(this.player, this.groups.bombPickups, (_p, object) => {
+      if ((object as BombPickup).take()) {
+        bus.emit('toast', { text: 'Bomb ready. Press X to drop it (move first to toss it).' });
+      }
+    });
 
     this.physics.add.overlap(this.player, this.groups.coins, (_p, object) => {
       this.handleCoin(object as Coin);
@@ -221,6 +264,82 @@ export class GameScene extends Phaser.Scene {
     this.burst(player.x, player.y, 0xff6b6b, 5);
     this.announceDeath('enemy');
     if (!gameState.loseLife()) this.gameOver();
+  }
+
+  private handleKey(key: Key): void {
+    if (!key.collect()) return;
+    gameState.giveKey();
+    this.burst(key.x, key.y, 0xffd166, 8);
+    bus.emit('toast', { text: 'Key found! Find the locked gate.' });
+  }
+
+  private handleGate(gate: Gate): void {
+    if (gate.opened) return;
+    if (gameState.useKey()) {
+      gate.open();
+      this.burst(gate.x, gate.y, 0xffd166, 14);
+      this.cameras.main.shake(90, 0.004);
+      bus.emit('toast', { text: 'Unlocked!' });
+    } else if (gate.shouldNag(this.time.now)) {
+      bus.emit('toast', { text: 'Locked. There must be a key somewhere.' });
+    }
+  }
+
+  /**
+   * X: drop a bomb at your feet, or toss it if you are moving. The blast
+   * launches YOU (bomb-jump) and destroys cracked walls and enemies.
+   */
+  private dropBomb(): void {
+    if (this.player.dead || !gameState.useBomb()) return;
+    const moving = input.left || input.right;
+    const dir = this.player.direction;
+    new Bomb(
+      this,
+      this.player.x + (moving ? dir * 14 : 0),
+      this.player.y + 4,
+      { x: moving ? dir * 190 : 0, y: moving ? -150 : -60 },
+      (x, y) => this.explode(x, y),
+    );
+  }
+
+  private explode(x: number, y: number): void {
+    if (!this.player || !this.sys.isActive()) return;
+
+    const ring = this.add.circle(x, y, 10, 0xffb347, 0.85).setDepth(DEPTH.effects);
+    this.tweens.add({
+      targets: ring,
+      scale: BLAST_RADIUS / 10,
+      alpha: 0,
+      duration: 280,
+      ease: 'Cubic.easeOut',
+      onComplete: () => ring.destroy(),
+    });
+    this.burst(x, y, 0xff8a3d, 22);
+    this.burst(x, y, 0xffd166, 10);
+    this.cameras.main.shake(190, 0.012);
+    this.cameras.main.flash(90, 255, 214, 150);
+
+    for (const child of this.groups.walls.getChildren()) {
+      const wall = child as CrackedWall;
+      if (!wall.broken && rectInBlast(x, y, wall.rect)) {
+        wall.shatter();
+        this.burst(wall.x, wall.y, 0x85705d, 6);
+      }
+    }
+
+    for (const child of this.groups.enemies.getChildren()) {
+      const enemy = child as Enemy;
+      if (enemy.alive && pointInBlast(x, y, enemy.x, enemy.y)) {
+        enemy.kill();
+        gameState.addScore(enemy.points);
+      }
+    }
+
+    if (!this.player.dead && !this.finished) {
+      const body = this.player.body;
+      const v = launchVelocity(body.center.x, body.center.y, x, y);
+      if (v) this.player.launch(v.vx, v.vy);
+    }
   }
 
   private handleSpring(spring: Spring): void {

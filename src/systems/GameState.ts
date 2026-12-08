@@ -6,6 +6,8 @@ import { bus } from '@/core/EventBus';
  * Kept as a module singleton on purpose — restarting the GameScene (death,
  * retry) should not wipe the run.
  */
+const MAX_BOMBS = 1;
+
 class GameState {
   lives = 3;
   /** Coins collected across the whole run (shown in the HUD). */
@@ -14,6 +16,9 @@ class GameState {
   /** Coins collected in the current level (saved as the level best). */
   levelCoins = 0;
   currentLevelId = '';
+  /** Carried items: lost when the level restarts (the pickups respawn). */
+  hasKey = false;
+  bombs = 0;
 
   startRun(levelId: string): void {
     this.lives = 3;
@@ -27,6 +32,41 @@ class GameState {
   startLevel(levelId: string): void {
     this.currentLevelId = levelId;
     this.levelCoins = 0;
+    this.hasKey = false;
+    this.bombs = 0;
+    this.announceInventory();
+  }
+
+  giveKey(): void {
+    this.hasKey = true;
+    this.announceInventory();
+  }
+
+  /** Spend the key. Returns false if there was none. */
+  useKey(): boolean {
+    if (!this.hasKey) return false;
+    this.hasKey = false;
+    this.announceInventory();
+    return true;
+  }
+
+  /** One bomb at a time. Returns false (and takes nothing) if already carrying one. */
+  giveBomb(): boolean {
+    if (this.bombs >= MAX_BOMBS) return false;
+    this.bombs += 1;
+    this.announceInventory();
+    return true;
+  }
+
+  useBomb(): boolean {
+    if (this.bombs <= 0) return false;
+    this.bombs -= 1;
+    this.announceInventory();
+    return true;
+  }
+
+  private announceInventory(): void {
+    bus.emit('inventory:changed', { hasKey: this.hasKey, bombs: this.bombs });
   }
 
   addCoin(): void {
@@ -60,6 +100,8 @@ class GameState {
     this.score = 0;
     this.levelCoins = 0;
     this.currentLevelId = '';
+    this.hasKey = false;
+    this.bombs = 0;
   }
 }
 

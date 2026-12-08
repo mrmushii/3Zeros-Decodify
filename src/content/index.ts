@@ -1,6 +1,10 @@
 import { registerEntity } from '@/core/Registry';
+import { BombPickup } from '@/entities/BombPickup';
 import { Coin } from '@/entities/Coin';
+import { CrackedWall } from '@/entities/CrackedWall';
+import { Gate } from '@/entities/Gate';
 import { Goal } from '@/entities/Goal';
+import { Key } from '@/entities/Key';
 import { MovingPlatform } from '@/entities/MovingPlatform';
 import { Npc } from '@/entities/Npc';
 import { Walker } from '@/entities/enemies/Walker';
@@ -46,6 +50,13 @@ registerEntity('npc.keeper', (scene, spec) => {
 });
 
 /* ------------------------------------------------- PARTICIPANT ZONE ___ */
+
+// Lost Jungle mechanics. See docs/PLAN.md.
+registerEntity('key', (scene, spec) => new Key(scene, spec.x, spec.y));
+// `y` is the gate's BOTTOM tile; it is 3 tiles tall.
+registerEntity('gate', (scene, spec) => new Gate(scene, spec.x, spec.y));
+registerEntity('bomb.pickup', (scene, spec) => new BombPickup(scene, spec.x, spec.y));
+registerEntity('wall.cracked', (scene, spec) => new CrackedWall(scene, spec.x, spec.y));
 
 // TODO(workshop): register your NPC here (challenge 1).
 // TODO(workshop): register your enemy here (challenge 2).

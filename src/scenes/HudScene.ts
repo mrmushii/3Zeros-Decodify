@@ -20,6 +20,9 @@ export class HudScene extends Phaser.Scene {
   private toast!: Phaser.GameObjects.Text;
   private mossyText!: Phaser.GameObjects.Text;
   private mossyBadge!: Phaser.GameObjects.Text;
+  private keyIcon!: Phaser.GameObjects.Image;
+  private bombIcon!: Phaser.GameObjects.Image;
+  private bombHint!: Phaser.GameObjects.Text;
   private touch?: TouchControls;
   private unsubscribers: Array<() => void> = [];
   private levelId = '';
@@ -90,6 +93,14 @@ export class HudScene extends Phaser.Scene {
       .setDepth(DEPTH.hud)
       .setAlpha(0);
 
+    this.keyIcon = this.add.image(262, 27, TEX.key).setScrollFactor(0).setDepth(DEPTH.hud);
+    this.bombIcon = this.add.image(300, 27, TEX.bomb).setScrollFactor(0).setDepth(DEPTH.hud);
+    this.bombHint = this.add
+      .text(316, 27, 'X', { fontFamily: GAME.MONO, fontSize: '12px', color: '#ffd9a0' })
+      .setOrigin(0, 0.5)
+      .setDepth(DEPTH.hud);
+    this.refreshInventory();
+
     // Mossy speaks in its own panel so it never fights the level hint toast.
     this.mossyText = this.add
       .text(GAME.WIDTH / 2, 74, '', {
@@ -115,6 +126,7 @@ export class HudScene extends Phaser.Scene {
 
     this.unsubscribers.push(
       bus.on('mossy:line', ({ text }) => this.showMossy(text)),
+      bus.on('inventory:changed', () => this.refreshInventory()),
       bus.on('mossy:status', () => this.refreshBadge()),
       bus.on('coins:changed', () => this.refreshStats()),
       bus.on('score:changed', () => this.refreshStats()),
@@ -160,6 +172,12 @@ export class HudScene extends Phaser.Scene {
       hold: 4200,
       yoyo: true,
     });
+  }
+
+  private refreshInventory(): void {
+    this.keyIcon.setVisible(gameState.hasKey);
+    this.bombIcon.setVisible(gameState.bombs > 0);
+    this.bombHint.setVisible(gameState.bombs > 0);
   }
 
   private refreshBadge(): void {

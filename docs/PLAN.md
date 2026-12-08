@@ -3,6 +3,17 @@
 Rules: `docs/RULES.md`. Final gate: `docs/SUBMISSION_CHECKLIST.md`.
 v2 = v1 after an egm multi-reviewer pass (blockers verified against the code).
 
+## Status (updated as we build)
+
+| Done | Notes |
+|---|---|
+| Mossy core slice | triggers, authored lines, filtered AI lines + cache, pity heart, badge. Live on Groq `qwen/qwen3.8-27b` |
+| Key + gate | `key`, `gate` entities; key lost on restart; used in 1-2 |
+| Bomb + cracked wall + bomb-jump | `bomb.pickup` (respawns after 5 s, no softlocks), `wall.cracked`, **X** to drop or toss; new level **1-3 Cave of Bones** |
+| **Next** | skeleton + dino art, boss + 1-4/1-5, Level Select layout, audio, README, par-time playtest |
+
+Level order is now 1-1, 1-2 (key/gate), 1-3 Cave of Bones (bombs). The planned "Cliff Climb" becomes 1-4.
+
 ## Principles
 
 - **Placeholder art first.** Tinted starter textures until 3:30; the EPS→PNG cut is polish, not critical path. Assets are free for commercial use; still record each source + license in README (R6).
